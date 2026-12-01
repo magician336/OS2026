@@ -103,7 +103,7 @@ Post-Condition:
 ~~~
 
 - **事实来源**：全部宏名、结构体字段、函数签名与错误码均核对自 `code/labcodes/lab5/lab5_new` 下的 `kern/trap/trapentry.S`、`kern/trap/trap.h`、`kern/trap/trap.c`、`kern/syscall/syscall.c`、`kern/process/proc.h`、`kern/mm/vmm.h`、`libs/unistd.h`、`libs/error.h`、`libs/riscv.h`、`user/libs/syscall.c`、`tools/test_lab5.c`。
-- **待补信息**：真实用户态程序经硬件 `ecall`/`sret` 端到端链路需待成员 A、B 完成模块三、二后由最终统筹人成员 B 联调验证。
+- **待补信息**：真实用户态程序经硬件 `ecall`/`sret` 端到端链路需待成员 B 完成模块二后由最终统筹人成员 B 联调验证。
 - **验证映射**：已在 QEMU 4.1.1 隔离自检中实测 `CAUSE_USER_ECALL`（`SYS_getpid`/`SYS_putc`/`SYS_pgdir`/`SYS_yield`/`SYS_kill`/`SYS_wait`/`SYS_exec`）、非法号 `0/-1/999` 返回 `-E_INVAL`、`sys_wait` 拦截内核指针 `0xC0000000`、以及 U 态 `CAUSE_LOAD_PAGE_FAULT` 触发 `do_exit(-E_KILLED)`。
 
 ---
@@ -180,7 +180,7 @@ Post-Condition:
 ~~~
 
 - **事实来源**：核对自 `code/labcodes/lab5/lab5_new` 的 `kern/process/proc.h`、`kern/process/proc.c`、`kern/mm/vmm.h`、`kern/trap/trap.c`、`tools/test_lab5.c`。
-- **待补信息**：与 `do_wait` 联调的真实用户态测试（`exit`、`spin`、`waitkill`、`forktest`）待成员 A/B 合入后由统筹人成员 B 验收。
+- **待补信息**：与 `do_wait` 联调的真实用户态测试（`exit`、`spin`、`waitkill`、`forktest`）待成员 B 模块合入后由统筹人成员 B 验收。
 - **验证映射**：已在 QEMU 4.1.1 隔离自检中实测 `do_yield`、`do_kill(-1)`、唤醒 `WT_CHILD` 沉睡子进程、重复 `do_kill` 返回 `-E_KILLED`、`do_exit` 释放真实用户 `mm` 并保持空闲页数守恒（31585 -> 31585）、以及孙进程自动过继给 `initproc`。
 
 ### 提示词与构建迭代记录（成员 C）
@@ -194,7 +194,40 @@ Post-Condition:
 
 ## Prompt A：复制用户进程模块（功能模块三）与 Challenge（2411046-梁家瑞）
 
-【待成员 A（2411046-梁家瑞）实现 `copy_range`、`dup_mmap`、`copy_mm`、`do_fork` 及 Challenge 2/1 后，在此补充完整四段式提示词与迭代记录。】
+### Prompt A-1：实验报告结构检查与文字润色
+
+[PROMPT]
+
+**任务**：按照“实验报告模板.md”检查并润色 Lab5 成员 A 实验报告的结构。报告内容仅覆盖复制用户进程模块、COW 设计分析和用户程序预加载分析。
+
+**操作要求**：不得生成、修改或声称生成实验代码；不得虚构编译、QEMU 或 grade 结果；只调整标题层级、段落顺序和文字表达，保留本人给出的事实与结论。
+
+**输出要求**：使用 Markdown，保持“基本信息—目的—环境—整体逻辑—内容与实现—测试—总结”的模板结构。
+
+[RELY]
+
+可以依赖本人提供的四个函数说明、实际代码片段、Challenge 分析、静态检查结果和集成状态；信息不足处保留“待集成验证”，不得自行补造结果。
+
+[GUARANTEE]
+
+必须保留并组织以下章节：`copy_range`、`dup_mmap`、`copy_mm`、`do_fork`、COW 状态转换、用户程序预加载问题、测试边界、重要知识点、未覆盖知识点。
+
+[SPECIFICATION]
+
+#### 报告结构检查与润色
+
+**Pre-Condition**：输入为本人已完成的 Lab5 成员 A 报告草稿和真实验证记录。
+
+**Post-Condition**：报告章节完整、术语统一、函数关系清楚，所有结论均可追溯到本人提供的内容。
+
+- **Case 1**：遇到重复内容时合并表达，但不删除实验要求中的必答项。
+- **Case 2**：遇到尚未执行的动态测试时明确标注待验证，不改写成“已通过”。
+
+**Requirements**：AI 使用范围只能体现为实验报告结构检查与文字润色。
+
+### 提示词与构建记录（成员 A）
+
+本次 AI 仅辅助检查和润色实验报告结构，未用于生成或修改代码。成员 A 根据实验指导、真实函数声明和工程数据结构完成代码后，自行核对了 `do_fork -> copy_mm -> dup_mmap -> copy_range` 调用链及失败回滚路径。使用 WSL 登录环境加载现有 RISC-V 工具链后，全部 C/汇编编译单元成功；最终链接仅因成员 B 尚未实现 `do_execve`、`do_wait` 而停止。因此不虚构 QEMU 或 grade 结果，待成员 B 模块就绪后进行整机验证。
 
 ---
 

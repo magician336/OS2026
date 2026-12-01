@@ -338,14 +338,54 @@ put_pgdir(struct mm_struct *mm)
     free_page(kva2page(mm->pgdir));
 }
 
-//lab5 function3 YOUR CODE update copy_mm
-// [lab4 基线，待成员 A(2411046) 按 lab5 function3 升级为用户态地址空间复制/共享]
+//lab5 function3 2411046 update copy_mm
+// [成员 A(2411046) 已按 lab5 function3 升级为用户态地址空间复制/共享]
 static int
 copy_mm(uint32_t clone_flags, struct proc_struct *proc)
 {
-    assert(current->mm == NULL);
-    proc->mm = NULL;
+    struct mm_struct *mm, *oldmm = current->mm;
+
+    if (oldmm == NULL)
+    {
+        return 0;
+    }
+    if (clone_flags & CLONE_VM)
+    {
+        mm = oldmm;
+        goto good_mm;
+    }
+
+    int ret = -E_NO_MEM;
+    if ((mm = mm_create()) == NULL)
+    {
+        goto bad_mm;
+    }
+    if ((ret = setup_pgdir(mm)) != 0)
+    {
+        goto bad_pgdir_cleanup_mm;
+    }
+
+    lock_mm(oldmm);
+    ret = dup_mmap(mm, oldmm);
+    unlock_mm(oldmm);
+    if (ret != 0)
+    {
+        goto bad_dup_cleanup_mmap;
+    }
+
+good_mm:
+    mm_count_inc(mm);
+    proc->mm = mm;
+    proc->pgdir = PADDR(mm->pgdir);
     return 0;
+
+bad_dup_cleanup_mmap:
+    exit_mmap(mm);
+    put_pgdir(mm);
+bad_pgdir_cleanup_mm:
+    mm_destroy(mm);
+bad_mm:
+    return ret;
 }
 
 
@@ -353,8 +393,8 @@ copy_mm(uint32_t clone_flags, struct proc_struct *proc)
 // [待成员 B(2412727) 实现: do_wait / load_icode / do_execve / kernel_execve]
 
 
-//lab5 function3 YOUR CODE
-// [lab4 基线，待成员 A(2411046) 按 lab5 function3 更新 do_fork(wait_state 断言、set_links、copy_mm 回滚等)]
+//lab5 function3 2411046
+// [成员 A(2411046) 已按 lab5 function3 更新 do_fork(wait_state 断言、set_links、copy_mm 回滚等)]
 int do_fork(uint32_t clone_flags, uintptr_t stack, struct trapframe *tf)
 {
     int ret = -E_NO_FREE_PROC;
@@ -369,6 +409,7 @@ int do_fork(uint32_t clone_flags, uintptr_t stack, struct trapframe *tf)
         return ret;
     }
     proc->parent = current;
+    assert(current->wait_state == 0);
     if (setup_kstack(proc) != 0)
     {
         goto free_proc;
@@ -387,7 +428,8 @@ int do_fork(uint32_t clone_flags, uintptr_t stack, struct trapframe *tf)
     }
     local_intr_restore(intr_flag);
     wakeup_proc(proc);
-    return proc->pid;
+    ret = proc->pid;
+    return ret;
 
 free_stack:
     put_kstack(proc);

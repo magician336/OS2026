@@ -376,7 +376,46 @@ void exit_range(pde_t *pgdir, uintptr_t start, uintptr_t end)
 }
 
 
-//lab5 function3 YOUR CODE 
+//lab5 function3 2411046
+int copy_range(pde_t *to, pde_t *from, uintptr_t start, uintptr_t end, bool share)
+{
+    assert(start % PGSIZE == 0 && end % PGSIZE == 0);
+    assert(USER_ACCESS(start, end));
+
+    /* Lab5 uses eager copying. The parameter is reserved for optional COW. */
+    (void)share;
+
+    do
+    {
+        pte_t *ptep = get_pte(from, start, 0);
+        if (ptep == NULL)
+        {
+            start = ROUNDDOWN(start + PTSIZE, PTSIZE);
+            continue;
+        }
+        if (*ptep & PTE_V)
+        {
+            uint32_t perm = *ptep & PTE_USER;
+            struct Page *src = pte2page(*ptep);
+            struct Page *dst = alloc_page();
+            if (dst == NULL)
+            {
+                return -E_NO_MEM;
+            }
+
+            memcpy(page2kva(dst), page2kva(src), PGSIZE);
+            int ret = page_insert(to, dst, start, perm);
+            if (ret != 0)
+            {
+                free_page(dst);
+                return ret;
+            }
+        }
+        start += PGSIZE;
+    } while (start != 0 && start < end);
+
+    return 0;
+}
 
 
 //lab4 请补充你在lab4中的代码

@@ -21,7 +21,7 @@
 **实验报告分工：** 各成员撰写本人负责模块的功能描述、四段式最终提示词、实现迭代过程及本模块局部验证证据；由本次统筹人**成员 B（2412727-刘蔚霖）**在三模块合入后补全实验整体逻辑分析、整机测试与验证（含 `make qemu` 和 `make grade` 截图）以及实验总结与收获，并完成最终核验交付。
 
 **模块交接契约（重要）：**
-- `kern/process/proc.c` 内已按骨架标注区清晰隔离：`//lab5 function2 YOUR CODE` 归成员 B，`//lab5 function3 YOUR CODE` 归成员 A，`//lab5 function4 2411041` 归成员 C（已完成）。
+- `kern/process/proc.c` 内已按骨架标注区清晰隔离：`//lab5 function2 YOUR CODE` 归成员 B，`//lab5 function3 2411046` 归成员 A（已完成），`//lab5 function4 2411041` 归成员 C（已完成）。
 - `alloc_proc`、`kernel_thread`、`copy_mm`、`do_fork`、`init_main` 处已预置本组 lab4 基线代码并标注“待对应成员按 lab5 更新”，确保仓库在部分模块未合入时所有编译单元可独立编译检查，成员 A/B 拉取分支后直接在各自标注区演进即可。
 - 模块一的 `exception_handler` 同时支持标准 `CAUSE_USER_ECALL`（`tf->epc += 4; syscall();`）与 `CAUSE_BREAKPOINT`（内核态且 `a7 == 10` 时转发 `syscall()`），因此成员 B 的 `kernel_execve` 无论采用手册推荐的“构造 trapframe 跳转 `__trapret`”还是传统 `ebreak` 方案均可无缝对接；`sys_wait` 在转发 `do_wait` 前已增加 `user_mem_check` 保护，防止非法内核指针逃逸；`syscall()` 对非法/未实现系统调用号返回 `-E_INVAL` 而非 panic（符合 `tools/test_lab5.c` 断言）。
 
@@ -40,7 +40,7 @@
 
 | 成员 | 环境与工具 | AI 编程工具 | 底层模型 | 备注 |
 |------|------------|------------|----------|------|
-| 2411046-梁家瑞（成员 A） | 【待填写】 | 【待填写】 | 【待填写】 | 负责模块三、Challenge 2/1 |
+| 2411046-梁家瑞（成员 A） | Windows 11 + WSL、`riscv64-unknown-elf-gcc`、GNU Make、Git | Codex | GPT-5 | AI 仅辅助检查与润色实验报告结构；负责模块三、Challenge 2/1 |
 | 2412727-刘蔚霖（成员 B，最终统筹） | 【待填写】 | 【待填写】 | 【待填写】 | 负责模块二、分支任务与最终集成验收 |
 | 2411041-李培涛（成员 C） | Windows 11 + WSL、`riscv64-unknown-elf-gcc` (xPack 15.2.0)、`riscv64-unknown-elf-ld` (GNU ld 2.45)、QEMU 4.1.1 | Antigravity | Gemini 4 | 完成骨架搭建、lab2/3/4 迁移与模块一/四实现及隔离验证 |
 
@@ -148,7 +148,7 @@ static int sys_pgdir(uint64_t arg[]);                   // kern/syscall/syscall.
 **最终结果：**
 - ✅ 模块一全部 11 个函数完成并编译通过
 - ✅ 隔离真机 QEMU 4.1.1 全部用例通过
-- ⏳ 真实用户态 ELF 执行 `ecall`/`sret` 完整闭环与 `make grade` 需待成员 A/B 合入后由最终统筹人成员 B 验收
+- ⏳ 真实用户态 ELF 执行 `ecall`/`sret` 完整闭环与 `make grade` 需待成员 B 模块合入后由最终统筹人成员 B 验收
 
 ---
 
@@ -204,11 +204,18 @@ int do_fork(uint32_t clone_flags, uintptr_t stack, struct trapframe *tf);       
 
 #### 最终提示词
 
-【待成员 A（2411046-梁家瑞）完成后补充，并同步记录至 `prompt.md` 的 Prompt A 章节。】
+成员 A 未使用 AI 生成或修改实验代码。AI 仅用于依据“实验报告模板.md”检查章节完整性、调整 Markdown 标题层级和润色文字表达。对应的四段式提示词已同步记录至 [`prompt.md`](./prompt.md) 的“Prompt A-1：实验报告结构检查与文字润色”章节，成员 A 的完整实现说明见 [`lab5-A.md`](./lab5-A.md)。
 
 #### 实现迭代过程
 
-【待成员 A（2411046-梁家瑞）完成后补充。】
+成员 A 根据实验指导、真实函数声明和工程数据结构完成代码并进行了静态核验，主要处理了以下边界：
+
+1. `copy_range` 的 `share` 参数是 COW 扩展接口，Lab5 必做路径仍采用逐页独立复制，避免在缺少 COW 缺页处理时错误共享可写页；
+2. 新物理页分配成功但 `page_insert` 失败时，在本层立即释放该页；已经建立的部分映射由 `copy_mm` 的统一回滚释放；
+3. `copy_mm` 按 `mm_create -> setup_pgdir -> dup_mmap` 的逆序执行 `exit_mmap -> put_pgdir -> mm_destroy`，防止失败路径泄漏；
+4. `do_fork` 在资源全部准备完成后才在关中断区内登记 PID、哈希表和父子关系，故此前失败只需释放 `mm`、内核栈和 PCB。
+
+已执行 `git diff --check` 并核对 `do_fork -> copy_mm -> dup_mmap -> copy_range` 调用链。首次构建因非登录 shell 未加载交叉编译器路径而停止；改用 WSL 登录环境加载现有工具链后，全部 C/汇编编译单元成功，最终链接仅因成员 B 尚未实现 `do_execve`、`do_wait` 而停止。待成员 B 模块就绪后进行整机验证。
 
 ---
 
@@ -251,7 +258,7 @@ int do_kill(int pid);           // kern/process/proc.c
 **最终结果：**
 - ✅ `do_exit`、`do_yield`、`do_kill` 实现完成并编译通过
 - ✅ 隔离真机 QEMU 4.1.1 全部状态迁移、唤醒、孤儿过继与物理页守恒验证通过
-- ⏳ 与模块二 `do_wait` 及用户态 `exit`/`spin`/`waitkill`/`yield` 的联调验收待成员 A/B 合入后由最终统筹人成员 B 执行
+- ⏳ 与模块二 `do_wait` 及用户态 `exit`/`spin`/`waitkill`/`yield` 的联调验收待成员 B 模块合入后由最终统筹人成员 B 执行
 
 ---
 
@@ -267,7 +274,9 @@ int do_kill(int pid);           // kern/process/proc.c
 
 **负责人：** 2411046-梁家瑞（成员 A，选做/设计分析）
 
-【待成员 A 补充 COW 状态转换设计说明及实现/验证情况（如选做编码）。】
+本次完成机制设计分析，未将选做 COW 编码混入必做提交。`fork` 时应让父子 PTE 共同指向原物理页，把原本可写的映射改为只读并设置软件 COW 标志，同时增加物理页引用计数。读访问继续共享；第一次写访问触发 store page fault：若引用计数大于 1，则分配新页、复制内容、让故障进程 PTE 指向新页并恢复写权限，旧页引用计数减一；若引用计数等于 1，则无需复制，只需清除 COW 标志并恢复写权限。退出或解除映射时引用计数减一，归零才释放物理页。
+
+COW 状态可概括为“独占可写 -> fork 后共享只读 -> 写故障 -> 写者独占可写，其他进程继续共享只读”。实现还必须在父页表降权后刷新 TLB，并原子保护引用计数检查、页复制和 PTE 替换。测试应覆盖父写、子写、双方先后写、多次 fork、只读页、退出回收、低内存失败和连续写不重复复制。本次没有完成 COW 编码及动态验证，不声称该选做功能已实现。
 
 ---
 
@@ -275,13 +284,21 @@ int do_kill(int pid);           // kern/process/proc.c
 
 **负责人：** 2411046-梁家瑞（成员 A）
 
-【待成员 A 回答：用户程序何时被预先加载到内存中？与常用操作系统的加载有何区别，原因是什么？】
+Lab5 的用户程序在构建内核时就被编译为二进制，再由链接过程作为数据嵌入内核镜像，并形成 `_binary_obj___user_*_out_start`、`_size` 等符号。QEMU 将内核镜像装入物理内存时，用户程序字节已随内核一起进入内存；之后 `user_main -> kernel_execve -> do_execve -> load_icode` 从这些内核符号取得 ELF 内容，复制到新建的用户页中，而不是从磁盘文件读取。
+
+常用操作系统通常由 `exec` 经文件系统打开可执行文件、建立文件映射，并经常采用按需分页，页面在首次访问时才从文件或页缓存装入。Lab5 的程序集合编译时固定并随内核整体驻留；常用系统则运行时动态选择文件并可延迟装入。原因是本实验尚未实现完整文件系统，采用嵌入方式可以把重点放在 ELF 装载、特权级切换、系统调用和进程生命周期上，代价是镜像变大、程序不能动态增删、内存利用率也低于按需加载。
 
 ---
 
 ## 五、测试与验证
 
 ### 5.1 模块级局部验证（已完成部分）
+
+#### 成员 A（2411046-梁家瑞）：静态核验与构建边界（2026-12-01）
+
+- `git diff --check` 通过，成员 A 的 `function3` 标注均已将 `YOUR CODE` 替换为 `2411046`；
+- 静态核对普通 `fork` 独立复制、`CLONE_VM` 共享、`mm_count`、子进程 `pgdir`、父子返回值和失败回滚路径；
+- 使用 WSL 登录环境中的现有 RISC-V 工具链完成编译，全部 C/汇编编译单元成功；最终链接仅因成员 B 尚未实现 `do_execve`、`do_wait` 而停止，故不虚构 QEMU/grade 结果，动态验证待成员 B 模块就绪后由最终统筹人完成。
 
 #### 成员 C（2411041-李培涛）：编译与 QEMU 4.1.1 隔离实测（2026-12-01）
 
@@ -314,11 +331,11 @@ int do_kill(int pid);           // kern/process/proc.c
    [Member C] Module 4 (do_yield + do_kill + do_exit + orphan + mm free + fault kill) PASS
    === [Member C Verification] ALL PASSED ===
    ```
-   **验证边界说明**：以上实测证明了 lab2/3/4 迁移基线、`exception_handler`、`syscall` 分发与非法号拦截、`sys_*` 转发与用户指针校验、`do_yield`/`do_kill`/`do_exit` 状态机、孤儿过继以及用户地址空间回收零泄漏在 RISC-V 64 真实 QEMU 4.1.1 下成立；但真实用户态程序（`hello`/`exit`/`spin`/`forktest` 等）通过硬件 `ecall`/`sret` 穿越 `RESTORE_ALL`/`SAVE_ALL` 以及 `make grade` 整机评分尚未运行，需待成员 A、B 合入模块三、二后由统筹人成员 B 统一验收。
+   **验证边界说明**：以上实测证明了 lab2/3/4 迁移基线、`exception_handler`、`syscall` 分发与非法号拦截、`sys_*` 转发与用户指针校验、`do_yield`/`do_kill`/`do_exit` 状态机、孤儿过继以及用户地址空间回收零泄漏在 RISC-V 64 真实 QEMU 4.1.1 下成立；成员 A 的模块三已完成并通过编译单元检查，但真实用户态程序（`hello`/`exit`/`spin`/`forktest` 等）通过硬件 `ecall`/`sret` 穿越 `RESTORE_ALL`/`SAVE_ALL` 以及 `make grade` 整机评分尚未运行，需待成员 B 合入模块二后由统筹人成员 B 统一验收。
 
 ### 5.2 整机集成验证（`make qemu` 与 `make grade`）
 
-【待最终统筹人成员 B（2412727-刘蔚霖）在成员 A、B 模块合入后运行 `make qemu` 和 `make grade`，粘贴真实输出并在 `report/images/` 中保存并引用对应测试截图。】
+【待最终统筹人成员 B（2412727-刘蔚霖）完成模块二并合入后运行 `make qemu` 和 `make grade`，粘贴真实输出并在 `report/images/` 中保存并引用对应测试截图。】
 
 ---
 
