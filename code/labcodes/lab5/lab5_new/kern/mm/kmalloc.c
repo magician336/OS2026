@@ -80,7 +80,7 @@ static size_t slob_used;
 
 static void *__slob_get_free_pages(gfp_t gfp, int order)
 {
-	struct Page *page = alloc_pages(1 << order);
+	struct Page *page = alloc_pages((size_t)1 << order);
 	if (!page)
 		return NULL;
 	return page2kva(page);
@@ -90,14 +90,15 @@ static void *__slob_get_free_pages(gfp_t gfp, int order)
 
 static inline void __slob_free_pages(unsigned long kva, int order)
 {
-	free_pages(kva2page((void *)kva), 1 << order);
+	free_pages(kva2page((void *)kva), (size_t)1 << order);
 }
 
 static void slob_free(void *b, int size);
 
 static void *slob_alloc(size_t size, gfp_t gfp, int align)
 {
-	assert((size + SLOB_UNIT) < PAGE_SIZE);
+	// 调用者已计入块头，向上取整后的块可以恰好占满一页。
+	assert(size <= PAGE_SIZE);
 
 	slob_t *prev, *cur, *aligned = 0;
 	int delta = 0, units = SLOB_UNITS(size);
@@ -233,10 +234,11 @@ kallocated(void)
 	return slob_allocated();
 }
 
-static int find_order(int size)
+static int find_order(size_t size)
 {
 	int order = 0;
-	for (; size > 4096; size >>= 1)
+	// (size - 1) / PAGE_SIZE 等于所需页数减一，避免向上取整时溢出。
+	for (size_t pages_minus_one = (size - 1) / PAGE_SIZE; pages_minus_one; pages_minus_one >>= 1)
 		order++;
 	return order;
 }

@@ -33,6 +33,7 @@ const struct pmm_manager *pmm_manager;
 static void check_alloc_page(void);
 static void check_pgdir(void);
 static void check_boot_pgdir(void);
+static void check_cow(void);
 
 // init_pmm_manager - initialize a pmm_manager instance
 static void init_pmm_manager(void)
@@ -217,6 +218,7 @@ void pmm_init(void)
     // now the basic virtual memory map(see memalyout.h) is established.
     // check the correctness of the basic virtual memory map.
     check_boot_pgdir();
+    check_cow();
 
     kmalloc_init();
 }
@@ -382,14 +384,23 @@ void exit_range(pde_t *pgdir, uintptr_t start, uintptr_t end)
 }
 
 
+static int copy_private_page(pde_t *pgdir, uintptr_t addr, struct Page *src, uint32_t perm)
+{
+    struct Page *dst = alloc_page();
+    if (dst == NULL)
+        return -E_NO_MEM;
+    memcpy(page2kva(dst), page2kva(src), PGSIZE);
+    int ret = page_insert(pgdir, dst, addr, perm);
+    if (ret != 0)
+        free_page(dst);
+    return ret;
+}
+
 //lab5 function3 2411046
 int copy_range(pde_t *to, pde_t *from, uintptr_t start, uintptr_t end, bool share)
 {
     assert(start % PGSIZE == 0 && end % PGSIZE == 0);
     assert(USER_ACCESS(start, end));
-
-    /* Lab5 uses eager copying. The parameter is reserved for optional COW. */
-    (void)share;
 
     do
     {
@@ -401,21 +412,28 @@ int copy_range(pde_t *to, pde_t *from, uintptr_t start, uintptr_t end, bool shar
         }
         if (*ptep & PTE_V)
         {
-            uint32_t perm = *ptep & PTE_USER;
+            uint32_t perm = *ptep & (PTE_USER | PTE_COW);
             struct Page *src = pte2page(*ptep);
-            struct Page *dst = alloc_page();
-            if (dst == NULL)
+            int ret;
+            if (share)
             {
-                return -E_NO_MEM;
+                if (perm & PTE_W)
+                    perm = (perm & ~PTE_W) | PTE_COW;
+                ret = page_insert(to, src, start, perm);
+                if (ret == 0 && (*ptep & PTE_W))
+                {
+                    *ptep = (*ptep & ~PTE_W) | PTE_COW;
+                    tlb_invalidate(from, start);
+                }
             }
-
-            memcpy(page2kva(dst), page2kva(src), PGSIZE);
-            int ret = page_insert(to, dst, start, perm);
+            else
+            {
+                if (perm & PTE_COW)
+                    perm = (perm & ~PTE_COW) | PTE_W;
+                ret = copy_private_page(to, start, src, perm);
+            }
             if (ret != 0)
-            {
-                free_page(dst);
                 return ret;
-            }
         }
         start += PGSIZE;
     } while (start != 0 && start < end);
@@ -423,6 +441,27 @@ int copy_range(pde_t *to, pde_t *from, uintptr_t start, uintptr_t end, bool shar
     return 0;
 }
 
+
+// 单核中将引用计数检查和 PTE 替换放在同一临界区。
+int resolve_cow_page(pde_t *pgdir, uintptr_t addr)
+{
+    bool intr_flag;
+    local_intr_save(intr_flag);
+    pte_t *pte = get_pte(pgdir, addr, 0);
+    const pte_t required = PTE_V | PTE_U | PTE_R | PTE_COW;
+    int ret = -E_INVAL;
+    if (pte != NULL && (*pte & required) == required)
+    {
+        struct Page *src = pte2page(*pte);
+        uint32_t perm = (*pte & PTE_USER) | PTE_W;
+        if (page_ref(src) == 1)
+            ret = page_insert(pgdir, src, addr, perm);
+        else
+            ret = copy_private_page(pgdir, addr, src, perm);
+    }
+    local_intr_restore(intr_flag);
+    return ret;
+}
 
 //lab4 请补充你在lab4中的代码
 // page_insert / page_remove 迁移自本组 lab4 的 pmm.c(2411046，含引用计数归零回收修复)。
@@ -466,7 +505,7 @@ void page_remove(pde_t *pgdir, uintptr_t la)
 // edited are the ones currently in use by the processor.
 void tlb_invalidate(pde_t *pgdir, uintptr_t la)
 {
-    asm volatile("sfence.vma %0" : : "r"(la));
+    asm volatile("sfence.vma %0" : : "r"(la) : "memory");
 }
 
 // pgdir_alloc_page - call alloc_page & page_insert functions to
@@ -492,6 +531,53 @@ struct Page *pgdir_alloc_page(pde_t *pgdir, uintptr_t la, uint32_t perm)
     }
 
     return page;
+}
+
+static void check_cow(void)
+{
+    size_t before = nr_free_pages();
+    struct Page *root1 = alloc_page(), *root2 = alloc_page();
+    assert(root1 != NULL && root2 != NULL);
+    pde_t *parent = page2kva(root1), *child = page2kva(root2);
+    memset(parent, 0, PGSIZE);
+    memset(child, 0, PGSIZE);
+
+    uintptr_t data = UTEXT, text = UTEXT + PGSIZE, end = text + PGSIZE;
+    struct Page *original = pgdir_alloc_page(parent, data, PTE_U | PTE_R | PTE_W);
+    struct Page *code = pgdir_alloc_page(parent, text, PTE_U | PTE_R | PTE_X);
+    assert(original != NULL && code != NULL);
+    *(int *)page2kva(original) = 17;
+    assert(copy_range(child, parent, data, end, 1) == 0);
+    pte_t *parent_pte, *child_pte;
+    assert(get_page(parent, data, &parent_pte) == original);
+    assert(get_page(child, data, &child_pte) == original && page_ref(original) == 2);
+    assert((*parent_pte & (PTE_W | PTE_COW)) == PTE_COW);
+    assert((*child_pte & (PTE_W | PTE_COW)) == PTE_COW);
+    assert(get_page(child, text, NULL) == code && page_ref(code) == 2);
+    assert(resolve_cow_page(child, text) == -E_INVAL);
+
+    assert(resolve_cow_page(child, data) == 0);
+    struct Page *private_page = get_page(child, data, NULL);
+    assert(private_page != original && page_ref(private_page) == 1 && page_ref(original) == 1);
+    assert(*(int *)page2kva(private_page) == 17 && (*child_pte & (PTE_W | PTE_COW)) == PTE_W);
+    *(int *)page2kva(private_page) = 23;
+    assert(*(int *)page2kva(original) == 17);
+    size_t free_before_write = nr_free_pages();
+    assert(resolve_cow_page(parent, data) == 0);
+    assert(get_page(parent, data, NULL) == original && nr_free_pages() == free_before_write);
+    assert((*parent_pte & (PTE_W | PTE_COW)) == PTE_W);
+
+    unmap_range(child, data, end);
+    assert(copy_range(child, parent, data, end, 0) == 0);
+    assert(get_page(child, data, NULL) != original && page_ref(original) == 1);
+    unmap_range(child, data, end);
+    exit_range(child, data, end);
+    unmap_range(parent, data, end);
+    exit_range(parent, data, end);
+    free_page(root2);
+    free_page(root1);
+    assert(nr_free_pages() == before);
+    cprintf("check_cow() succeeded!\n");
 }
 
 static void check_alloc_page(void)

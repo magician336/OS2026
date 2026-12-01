@@ -220,7 +220,7 @@ int dup_mmap(struct mm_struct *to, struct mm_struct *from)
         insert_vma_struct(to, nvma);
 
         int ret = copy_range(to->pgdir, from->pgdir, vma->vm_start,
-                             vma->vm_end, 0);
+                             vma->vm_end, 1);
         if (ret != 0)
         {
             return ret;
@@ -258,9 +258,29 @@ bool copy_from_user(struct mm_struct *mm, void *dst, const void *src, size_t len
     return 1;
 }
 
+// 内核写回用户缓冲区前主动分离 COW 页，避免在 S 态触发写故障。
+int prepare_user_write(struct mm_struct *mm, uintptr_t addr, size_t len)
+{
+    if (!user_mem_check(mm, addr, len, 1))
+        return -E_INVAL;
+    if (mm != NULL)
+    {
+        for (uintptr_t va = ROUNDDOWN(addr, PGSIZE); va < addr + len; va += PGSIZE)
+        {
+            if (*get_pte(mm->pgdir, va, 0) & PTE_COW)
+            {
+                int ret = resolve_cow_page(mm->pgdir, va);
+                if (ret != 0)
+                    return ret;
+            }
+        }
+    }
+    return 0;
+}
+
 bool copy_to_user(struct mm_struct *mm, void *dst, const void *src, size_t len)
 {
-    if (!user_mem_check(mm, (uintptr_t)dst, len, 1))
+    if (prepare_user_write(mm, (uintptr_t)dst, len) != 0)
     {
         return 0;
     }
@@ -380,7 +400,16 @@ bool user_mem_check(struct mm_struct *mm, uintptr_t addr, size_t len, bool write
                     return 0;
                 }
             }
-            start = vma->vm_end;
+            // VMA 给出逻辑权限，再核对实际映射；栈底保护页没有 PTE。
+            uintptr_t limit = vma->vm_end < end ? vma->vm_end : end;
+            for (uintptr_t va = ROUNDDOWN(start, PGSIZE); va < limit; va += PGSIZE)
+            {
+                pte_t *pte = get_pte(mm->pgdir, va, 0);
+                if (pte == NULL || (*pte & (PTE_V | PTE_U)) != (PTE_V | PTE_U) ||
+                    !(*pte & (write ? (PTE_W | PTE_COW) : PTE_R)))
+                    return 0;
+            }
+            start = limit;
         }
         return 1;
     }

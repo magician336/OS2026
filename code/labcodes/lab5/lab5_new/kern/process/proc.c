@@ -394,29 +394,6 @@ bad_mm:
 
 
 //lab5 function2 2412727
-// 检查 VMA 权限后再逐页核对映射，栈底保护页也在 VMA 范围内。
-static bool
-proc_mem_check(struct mm_struct *mm, uintptr_t addr, size_t len, bool write)
-{
-    if (!user_mem_check(mm, addr, len, write))
-    {
-        return 0;
-    }
-    if (mm != NULL)
-    {
-        pte_t required = PTE_V | PTE_U | (write ? PTE_W : PTE_R);
-        for (uintptr_t va = ROUNDDOWN(addr, PGSIZE); va < addr + len; va += PGSIZE)
-        {
-            pte_t *pte = get_pte(mm->pgdir, va, 0);
-            if (pte == NULL || (*pte & required) != required)
-            {
-                return 0;
-            }
-        }
-    }
-    return 1;
-}
-
 int do_wait(int pid, int *code_store)
 {
     if (pid < 0)
@@ -424,7 +401,7 @@ int do_wait(int pid, int *code_store)
         return -E_BAD_PROC;
     }
     if (code_store != NULL &&
-        !proc_mem_check(current->mm, (uintptr_t)code_store, sizeof(*code_store), 1))
+        !user_mem_check(current->mm, (uintptr_t)code_store, sizeof(*code_store), 1))
     {
         return -E_INVAL;
     }
@@ -447,6 +424,12 @@ int do_wait(int pid, int *code_store)
         {
             if (code_store != NULL)
             {
+                int ret = prepare_user_write(current->mm, (uintptr_t)code_store, sizeof(*code_store));
+                if (ret != 0)
+                {
+                    local_intr_restore(intr_flag);
+                    return ret;
+                }
                 memcpy(code_store, &child->exit_code, sizeof(*code_store));
             }
             unhash_proc(child);
@@ -626,8 +609,8 @@ int do_execve(const char *name, size_t len, unsigned char *binary, size_t size)
     {
         len = PROC_NAME_LEN;
     }
-    if ((len != 0 && !proc_mem_check(old_mm, (uintptr_t)name, len, 0)) ||
-        !proc_mem_check(old_mm, (uintptr_t)binary, size, 0))
+    if ((len != 0 && !user_mem_check(old_mm, (uintptr_t)name, len, 0)) ||
+        !user_mem_check(old_mm, (uintptr_t)binary, size, 0))
     {
         return -E_INVAL;
     }

@@ -8,3 +8,4 @@ proj*-handin.tar.gz
 *~HEAD
 *.swp
 .env
+/report/lab5-A.md

@@ -60,6 +60,7 @@ extern volatile unsigned int pgfault_num;
 extern struct mm_struct *check_mm_struct;
 
 bool user_mem_check(struct mm_struct *mm, uintptr_t start, size_t len, bool write);
+int prepare_user_write(struct mm_struct *mm, uintptr_t addr, size_t len);
 bool copy_from_user(struct mm_struct *mm, void *dst, const void *src, size_t len, bool writable);
 bool copy_to_user(struct mm_struct *mm, void *dst, const void *src, size_t len);
 

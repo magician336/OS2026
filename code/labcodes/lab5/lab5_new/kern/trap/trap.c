@@ -226,6 +226,15 @@ void exception_handler(struct trapframe *tf)
         cprintf("Load page fault\n");
         goto handle_fatal;
     case CAUSE_STORE_PAGE_FAULT:
+        if (!trap_in_kernel(tf) && current != NULL && current->mm != NULL &&
+            user_mem_check(current->mm, tf->tval, 1, 1))
+        {
+            int ret = resolve_cow_page(current->mm->pgdir, tf->tval);
+            if (ret == 0)
+                break; // 保留 epc，在新映射上重试原写指令。
+            if (ret == -E_NO_MEM)
+                do_exit(ret);
+        }
         cprintf("Store/AMO page fault\n");
         goto handle_fatal;
     default:

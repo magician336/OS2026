@@ -113,7 +113,9 @@ UCFLAGS		+= $(addprefix -I,$(UINCLUDE))
 USER_BINS	:=
 
 $(call add_files_cc,$(call listf_cc,$(ULIBDIR)),ulibs,$(UCFLAGS))
-$(call add_files_cc,$(call listf_cc,$(USRCDIR)),uprog,$(UCFLAGS))
+# divzero 观察硬件除法，避免 GCC 将原始用例的 1 / zero 优化为比较。
+$(foreach src,$(call listf_cc,$(USRCDIR)), \
+  $(call add_files_cc,$(src),uprog,$(UCFLAGS) $(if $(filter user/divzero.c,$(src)),-fnon-call-exceptions)))
 
 UOBJS	:= $(call read_packet,ulibs libs)
 
