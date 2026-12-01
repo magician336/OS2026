@@ -14,15 +14,15 @@
 
 | 成员 | 负责的练习/模块 |
 |------|----------------|
-| 2411046-梁家瑞（成员 A，**本次最终统筹**） | **功能模块一**：调度器框架准备、代码更新与理解（`kern/process/proc.c` 的 `alloc_proc()` Lab 6 更新、`kern/trap/trap.c` 的 `interrupt_handler()` Lab 6 更新、任务三 6 项调度器框架分析与进程调度流程图）；**最终统筹与交付**：待 Lab 5 模块二合入后复核 `proc.c` 依赖函数、三模块接口集成、整机 `make qemu`（RR / Stride `priority` 实测）与 `make grade` 联调验收及截图采集、`report.md`/`prompt.md` 汇总终审与提交 |
-| 2412727-刘蔚霖（成员 B） | **功能模块二**：Round Robin 调度算法（`kern/schedule/default_sched.c` 的 `RR_init()`、`RR_enqueue()`、`RR_dequeue()`、`RR_pick_next()`、`RR_proc_tick()` 与 `default_sched_class`，以及模块二全部必答分析题与拓展思考）；**Lab 5 依赖同步**：完成 Lab 5 模块二后，将 `do_wait()`/`load_icode()`/`do_execve()`/`kernel_execve()`/`user_main()` 及 `kernel_thread()`/`init_main()` 更新同步迁入 `code/labcodes/lab6/lab6_new/kern/process/proc.c`；**扩展练习 Challenge 1**（FIFO / SJF 等其他基本调度算法实现与定量对比分析，可与小组协作） |
-| 2411041-李培涛（成员 C） | **前期骨架初始化**：创建 `lab6` 分支、导入 `lab6_new` 骨架、迁移本组 Lab 2/3/4 与 Lab 5 已合入基线代码（`default_pmm.c`、`pmm.c`、`vmm.c`、`kmalloc.c`、`trapentry.S`、`trap.c`、`syscall.c`、`switch.S`、`proc.c`、`sched.c`、`init.c`、`Makefile`）、起草 `report.md`/`prompt.md` 骨架与模块交接契约；**功能模块三**：Stride Scheduling 调度算法（`kern/schedule/default_sched_stride.c` 的 `proc_stride_comp_f()`、`stride_init()`、`stride_enqueue()`、`stride_dequeue()`、`stride_pick_next()`、`stride_proc_tick()` 与 `stride_sched_class`，回答 Stride 设计分析、提问 1、提问 2 与比例分配证明）；**扩展练习 Challenge 2**（Linux CFS 调度算法调研与设计思路整理，选做不计入成绩） |
+| 2411046-梁家瑞（成员 A，**本次最终统筹**） | **功能模块一**：调度器框架准备、代码更新与理解（`kern/process/proc.c` 的 `alloc_proc()` Lab 6 更新、`kern/trap/trap.c` 的 `interrupt_handler()` Lab 6 更新、任务三 6 项调度器框架分析与进程调度流程图）；**最终统筹与交付**：三模块接口集成、整机 `make qemu`（RR / Stride `priority` 实测）与 `make grade` 联调验收及截图采集、`report.md`/`prompt.md` 汇总终审与提交 |
+| 2412727-刘蔚霖（成员 B） | **功能模块二**：Round Robin 调度算法（`kern/schedule/default_sched.c` 的 `RR_init()`、`RR_enqueue()`、`RR_dequeue()`、`RR_pick_next()`、`RR_proc_tick()` 与 `default_sched_class`，以及模块二全部必答分析题与拓展思考）；**扩展练习 Challenge 1**（FIFO / SJF 等其他基本调度算法实现与定量对比分析，可与小组协作） |
+| 2411041-李培涛（成员 C） | **前期骨架初始化**：拉取完整 `lab5` 基线并创建 `lab6` 分支、导入 `lab6_new` 骨架、全量迁移本组 Lab 2/3/4/5 已验收代码（`default_pmm.c`、`pmm.c`、`vmm.c`、`kmalloc.c`、`trapentry.S`、`trap.c`、`syscall.c`、`switch.S`、`proc.c`、`sched.c`、`init.c`、`user/divzero.c`、`Makefile`）、起草 `report.md`/`prompt.md` 骨架与模块交接契约；**功能模块三**：Stride Scheduling 调度算法（`kern/schedule/default_sched_stride.c` 的 `proc_stride_comp_f()`、`stride_init()`、`stride_enqueue()`、`stride_dequeue()`、`stride_pick_next()`、`stride_proc_tick()` 与 `stride_sched_class`，回答 Stride 设计分析、提问 1、提问 2 与比例分配证明）；**扩展练习 Challenge 2**（Linux CFS 调度算法调研与设计思路整理，选做不计入成绩） |
 
-**实验报告分工：** 各成员撰写本人负责模块的功能描述、四段式最终提示词（同步追加至 `prompt.md`）、实现迭代过程、对应理论问答及局部验证记录；由本次最终统筹人**成员 A（2411046-梁家瑞）**在三模块与 Lab 5 依赖全部合入后补全实验整体逻辑分析、整机测试与验证（含 `make qemu` 与 `make grade` 截图）以及实验总结与收获，并完成最终核验提交。
+**实验报告分工：** 各成员撰写本人负责模块的功能描述、四段式最终提示词（同步追加至 `prompt.md`）、实现迭代过程、对应理论问答及局部验证记录；由本次最终统筹人**成员 A（2411046-梁家瑞）**在三模块合入后补全实验整体逻辑分析、整机测试与验证（含 `make qemu` 与 `make grade` 截图）以及实验总结与收获，并完成最终核验提交。
 
 **模块交接契约（重要）：**
 - **文件级隔离**：三位成员的 Lab 6 核心编码区互不重叠：
-  - 成员 A：`kern/process/proc.c` 的 `//lab6 function1-1 YOUR CODE update alloc_proc` 与 `kern/trap/trap.c` 的 `//lab6 function1-2 YOUR CODE update interrupt_handler`（均已预置基线代码以便全工程独立编译检查）；
+  - 成员 A：`kern/process/proc.c` 的 `//lab6 function1-1 YOUR CODE update alloc_proc` 与 `kern/trap/trap.c` 的 `//lab6 function1-2 YOUR CODE update interrupt_handler`（均已预置完整 Lab 5 基线代码以便全工程独立编译检查）；
   - 成员 B：`kern/schedule/default_sched.c` 的 `//lab6 function2 YOUR CODE`；
   - 成员 C：`kern/schedule/default_sched_stride.c` 的 `//lab6 function3 YOUR CODE`；
   - 完成后请按实验手册要求将对应标注区中的 `YOUR CODE` 替换为本人学号。
@@ -30,7 +30,7 @@
   - `default_sched_class.name` 必须为 `"RR_scheduler"`，`stride_sched_class.name` 必须为 `"stride_scheduler"`；
   - `test_lab6_rr_scheduler()` 会先将局部 `test_rq` 整体 `memset` 为 0，再调用 `default_sched_class.init(&test_rq)` 并断言 `test_rq.max_time_slice == MAX_TIME_SLICE`。因此 `RR_init(rq)` 必须显式初始化 `rq->max_time_slice = MAX_TIME_SLICE`（不可仅依赖 `sched_init()` 设置）；同理建议 `stride_init(rq)` 一并初始化 `rq->max_time_slice = MAX_TIME_SLICE`、`rq->lab6_run_pool = NULL` 与 `rq->proc_num = 0`；
   - `kern/schedule/sched.c` 中的 `#include <default_sched.h>` 行与 `sched_init()` 函数结构不可破坏，`tools/inject.py` 依赖该锚点注入 `test_lab6.h` 与测试调用。
-- **Lab 5 依赖衔接**：截至 2026-12-01，`lab5` 分支已合入成员 A（模块三）与成员 C（模块一、四）代码，成员 B 的 Lab 5 模块二（`do_wait`/`load_icode`/`do_execve`/`kernel_execve`/`user_main` 及 `kernel_thread`/`init_main` 更新）尚未合入。当前 `code/labcodes/lab6/lab6_new/kern/process/proc.c` 已在对应位置留出清晰标注区，待成员 B 完成 Lab 5 模块二后同步迁入，即可打通 `user/priority.c` 与 `make grade` 整机运行。
+- **完整 Lab 5 基线已就绪**：`code/labcodes/lab6/lab6_new/` 已同步迁入 `lab5` 最终验收版全部代码（含成员 A 的 `copy_range`/`dup_mmap`/`copy_mm`/`do_fork`、成员 B 的 `do_wait`/`load_icode`/`do_execve`/`kernel_execve`/`user_main`/`init_main` 及 `kmalloc.c`/`pmm.c` 内存回收修复、成员 C 的 `RESTORE_ALL`/`exception_handler`/`syscall`/`do_exit`/`do_yield`/`do_kill`），且 `user_main()` 在未定义 `TEST` 时默认装载 `priority` 用户程序。待模块一、二、三全部合入即可直接整机运行 `make qemu` 与 `make grade`。
 
 ---
 
@@ -49,7 +49,7 @@
 | 成员 | 环境与工具 | AI 编程工具 | 底层模型 | 备注 |
 |------|------------|------------|----------|------|
 | 2411046-梁家瑞（成员 A，最终统筹） | 【待填写】 | 【待填写】 | 【待填写】 | 负责功能模块一与最终集成验收 |
-| 2412727-刘蔚霖（成员 B） | 【待填写】 | 【待填写】 | 【待填写】 | 负责功能模块二、Lab 5 依赖同步与 Challenge 1 |
+| 2412727-刘蔚霖（成员 B） | 【待填写】 | 【待填写】 | 【待填写】 | 负责功能模块二与 Challenge 1 |
 | 2411041-李培涛（成员 C） | Windows 11 + WSL、`riscv64-unknown-elf-gcc` (xPack 15.2.0)、`riscv64-unknown-elf-ld` (GNU ld 2.45)、QEMU 4.1.1 | Antigravity | Gemini 4 | 完成 `lab6` 分支与骨架初始化、前序基线迁移；负责功能模块三与 Challenge 2（选做） |
 
 代码目录：`code/labcodes/lab6/lab6_new`，目标架构 RISC-V 64（Sv39 分页）。
@@ -76,21 +76,22 @@
 
 **涉及文件：**
 - `code/labcodes/lab6/lab6_new/kern/mm/default_pmm.c`（迁移 Lab 2 First-Fit 分配器，保持非 static `free_area` 与 `default_pmm_manager` 结构定义）
-- `code/labcodes/lab6/lab6_new/kern/mm/pmm.c`（迁移 Lab 2 `page_init`、Lab 4 `page_insert`/`page_remove` 与 Lab 5 成员 A 的 `copy_range`）
+- `code/labcodes/lab6/lab6_new/kern/mm/pmm.c`（迁移 Lab 2 `page_init`、Lab 4 `page_insert`/`page_remove`、Lab 5 成员 A `copy_range` 及成员 B 的 `exit_range` 中间页目录全空检查修复）
 - `code/labcodes/lab6/lab6_new/kern/mm/vmm.c`（迁移 Lab 5 成员 A 的 `dup_mmap`）
-- `code/labcodes/lab6/lab6_new/kern/mm/kmalloc.c`（第 92 行 `kva2page((void *)kva)` 适配 GCC 15.2）
+- `code/labcodes/lab6/lab6_new/kern/mm/kmalloc.c`（同步 Lab 5 成员 B 的 SLOB 活跃字节统计、同页合并与空页归还修复，以及 GCC 15.2 `kva2page((void *)kva)` 适配）
 - `code/labcodes/lab6/lab6_new/kern/init/init.c`（补充 `#include <sched.h>`，消除 GCC 15.2 对 `sched_init()` 隐式声明的编译错误）
 - `code/labcodes/lab6/lab6_new/kern/trap/trapentry.S`（迁移 Lab 3 `__alltraps` 尾部与 Lab 5 双向返回版 `RESTORE_ALL`）
 - `code/labcodes/lab6/lab6_new/kern/trap/trap.c`（迁移 Lab 5 成员 C 的 `exception_handler`，并在 `//lab6 function1-2 YOUR CODE update interrupt_handler` 预置 Lab 3/5 `interrupt_handler` 基线待成员 A 更新）
 - `code/labcodes/lab6/lab6_new/kern/syscall/syscall.c`（迁移 Lab 5 成员 C 的 9 个 `sys_*` 与 `syscall()`，保留 Lab 6 新增的 `sys_gettime` 与 `sys_lab6_set_priority` 及其 11 项 `syscalls[]` 分发表）
 - `code/labcodes/lab6/lab6_new/kern/process/switch.S`（迁移 Lab 4 `switch_to`）
 - `code/labcodes/lab6/lab6_new/kern/schedule/sched.c`（按 Lab 6 调度框架实现解耦版 `schedule()`，依次调用 `sched_class_enqueue`、`sched_class_pick_next`、`sched_class_dequeue` 与 `proc_run`）
-- `code/labcodes/lab6/lab6_new/kern/process/proc.c`（迁移 Lab 4 `copy_thread`/`proc_run`/`cpu_idle`/`proc_init`、Lab 5 成员 A `copy_mm`/`do_fork`、Lab 5 成员 C `do_exit`/`do_yield`/`do_kill`，保留 Lab 6 `lab6_set_priority`；`alloc_proc` 留待成员 A 按 Lab 6 模块一更新，`do_wait`/`load_icode`/`do_execve`/`kernel_execve`/`user_main` 与 `kernel_thread`/`init_main` 更新留待成员 B 完成 Lab 5 模块二后同步迁入）
+- `code/labcodes/lab6/lab6_new/kern/process/proc.c`（全量迁入 Lab 4/5 已验收代码：`copy_thread`/`proc_run`/`cpu_idle`/`proc_init`/`kernel_thread`/`copy_mm`/`do_fork`/`proc_mem_check`/`do_wait`/`load_icode`/`do_execve`/`kernel_execve`/`user_main`（默认装载 `priority`）/`init_main`/`do_exit`/`do_yield`/`do_kill`，保留 Lab 6 `lab6_set_priority`；`alloc_proc` 留待成员 A 按 Lab 6 模块一更新）
+- `code/labcodes/lab6/lab6_new/user/divzero.c`（同步 Lab 5 显式 `divw` 修复）
 - `code/labcodes/lab6/lab6_new/Makefile`（第 172 行 `--format=default` 调整为 `--format=elf64-littleriscv`，适配 multilib GNU ld 2.45）
 
 **初始化编译单元检查（2026-12-01）：**
 - 在 WSL 下使用 `riscv64-unknown-elf-gcc` 15.2.0 执行 `make DEFS="-march=rv64imac_zicsr_zifencei -mabi=lp64"`，全部内核与用户态 `.c`/`.S` 编译单元均成功编译；
-- 最终链接仅报告 3 处预期未定义符号：`default_sched_class`（待成员 B 模块二实现）、`do_execve` 与 `do_wait`（待成员 B Lab 5 模块二同步迁入）。
+- 最终链接仅报告 1 处预期未定义符号：`default_sched_class`（待成员 B 模块二在 `kern/schedule/default_sched.c` 中实现）。
 
 ---
 
@@ -230,8 +231,8 @@ struct sched_class stride_sched_class;                                 // .name 
 
 ### 5.1 阶段验证状态（2026-12-01 骨架初始化）
 
-- **已验证**：`code/labcodes/lab6/lab6_new` 全部内核与用户态编译单元在 WSL + `riscv64-unknown-elf-gcc 15.2.0` 下编译通过，无新增错误；链接阶段仅余未实现/待同步的 3 处预期符号（`default_sched_class`、`do_execve`、`do_wait`）。
-- **未验证（待三模块与 Lab 5 模块二合入后由最终统筹人成员 A 执行）**：
+- **已验证**：`code/labcodes/lab6/lab6_new` 全部内核与用户态编译单元在 WSL + `riscv64-unknown-elf-gcc 15.2.0` 下编译通过，无新增错误；完整 Lab 5 基线已链接就绪，仅余未实现的 `default_sched_class` 1 处预期符号（待成员 B 模块二补齐）。
+- **未验证（待三模块合入后由最终统筹人成员 A 执行）**：
   - RR 调度器下的 `make qemu` 调度行为验证；
   - Stride 调度器下运行 `user/priority.c`（核对 5 个子进程优先级 `1..5` 的 `acc` 与 `sched result` 比例）；
   - `make grade` 完整评分（RR 单元测试 + Stride 单元测试 + `priority` 端到端测试 + 基础启动检查，满分 60 分）。
