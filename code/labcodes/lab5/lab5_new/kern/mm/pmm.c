@@ -336,8 +336,7 @@ void exit_range(pde_t *pgdir, uintptr_t start, uintptr_t end)
         if (pde1 & PTE_V)
         {
             pd0 = page2kva(pde2page(pde1));
-            // try to free all page tables
-            free_pd0 = 1;
+            // 先回收当前地址范围内已经清空的末级页表。
             do
             {
                 pde0 = pd0[PDX0(d0start)];
@@ -359,11 +358,18 @@ void exit_range(pde_t *pgdir, uintptr_t start, uintptr_t end)
                         pd0[PDX0(d0start)] = 0;
                     }
                 }
-                else
-                    free_pd0 = 0;
                 d0start += PTSIZE;
             } while (d0start != 0 && d0start < d1start + PDSIZE && d0start < end);
-            // free level 0 page directory only when all pde0s in it are already invalid
+            // 其他 VMA 可能共用这个中间目录，整张目录为空后才能释放。
+            free_pd0 = 1;
+            for (int i = 0; i < NPDEENTRY; i++)
+            {
+                if (pd0[i] & PTE_V)
+                {
+                    free_pd0 = 0;
+                    break;
+                }
+            }
             if (free_pd0)
             {
                 free_page(pde2page(pde1));

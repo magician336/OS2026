@@ -1,6 +1,6 @@
 # Lab5 Prompt 记录
 
-本文件汇总 Lab5 实际使用的提示词及其迭代过程。各成员完成本人负责模块后，请将完整的四段式 `[PROMPT]` / `[RELY]` / `[GUARANTEE]` / `[SPECIFICATION]` 提示词、事实来源及遇到的问题记录追加到对应章节；由本次最终统筹人**成员 B（2412727-刘蔚霖）**在合入后统一汇总核对。不得只保留最后一次提示词，不得写入 API Key、密码或其他凭据。
+本文件按成员记录 Lab5 使用 AI 的范围、提示词及验证过程。成员 C 记录骨架迁移和模块一、四，成员 A 记录报告整理，成员 B 记录模块二、双 GDB 和全组集成。
 
 ---
 
@@ -103,7 +103,7 @@ Post-Condition:
 ~~~
 
 - **事实来源**：全部宏名、结构体字段、函数签名与错误码均核对自 `code/labcodes/lab5/lab5_new` 下的 `kern/trap/trapentry.S`、`kern/trap/trap.h`、`kern/trap/trap.c`、`kern/syscall/syscall.c`、`kern/process/proc.h`、`kern/mm/vmm.h`、`libs/unistd.h`、`libs/error.h`、`libs/riscv.h`、`user/libs/syscall.c`、`tools/test_lab5.c`。
-- **待补信息**：真实用户态程序经硬件 `ecall`/`sret` 端到端链路需待成员 B 完成模块二后由最终统筹人成员 B 联调验证。
+- **后续联调**：模块二接入后，成员 B 用双 GDB 记录了 `hello` 的 `ecall` 和 `sret`，见实验报告第四章。
 - **验证映射**：已在 QEMU 4.1.1 隔离自检中实测 `CAUSE_USER_ECALL`（`SYS_getpid`/`SYS_putc`/`SYS_pgdir`/`SYS_yield`/`SYS_kill`/`SYS_wait`/`SYS_exec`）、非法号 `0/-1/999` 返回 `-E_INVAL`、`sys_wait` 拦截内核指针 `0xC0000000`、以及 U 态 `CAUSE_LOAD_PAGE_FAULT` 触发 `do_exit(-E_KILLED)`。
 
 ---
@@ -180,7 +180,7 @@ Post-Condition:
 ~~~
 
 - **事实来源**：核对自 `code/labcodes/lab5/lab5_new` 的 `kern/process/proc.h`、`kern/process/proc.c`、`kern/mm/vmm.h`、`kern/trap/trap.c`、`tools/test_lab5.c`。
-- **待补信息**：与 `do_wait` 联调的真实用户态测试（`exit`、`spin`、`waitkill`、`forktest`）待成员 B 模块合入后由统筹人成员 B 验收。
+- **后续联调**：`do_wait` 接入后，`exit`、`spin`、`forktest` 通过整机评分，`waitkill` 另行运行并通过内存检查。
 - **验证映射**：已在 QEMU 4.1.1 隔离自检中实测 `do_yield`、`do_kill(-1)`、唤醒 `WT_CHILD` 沉睡子进程、重复 `do_kill` 返回 `-E_KILLED`、`do_exit` 释放真实用户 `mm` 并保持空闲页数守恒（31585 -> 31585）、以及孙进程自动过继给 `initproc`。
 
 ### 提示词与构建迭代记录（成员 C）
@@ -227,10 +227,32 @@ Post-Condition:
 
 ### 提示词与构建记录（成员 A）
 
-本次 AI 仅辅助检查和润色实验报告结构，未用于生成或修改代码。成员 A 根据实验指导、真实函数声明和工程数据结构完成代码后，自行核对了 `do_fork -> copy_mm -> dup_mmap -> copy_range` 调用链及失败回滚路径。使用 WSL 登录环境加载现有 RISC-V 工具链后，全部 C/汇编编译单元成功；最终链接仅因成员 B 尚未实现 `do_execve`、`do_wait` 而停止。因此不虚构 QEMU 或 grade 结果，待成员 B 模块就绪后进行整机验证。
+本次 AI 仅辅助检查和润色实验报告结构，未用于生成或修改代码。成员 A 根据实验指导、真实函数声明和工程数据结构完成代码后，自行核对了 `do_fork -> copy_mm -> dup_mmap -> copy_range` 调用链及失败回滚路径。使用 WSL 登录环境加载现有 RISC-V 工具链后，全部 C/汇编编译单元成功；最终链接仅因成员 B 尚未实现 `do_execve`、`do_wait` 而停止。成员 A 的这次记录截至编译阶段，整机复验结果见实验报告第五章。
 
 ---
 
 ## Prompt B：创建加载第一个用户进程模块（功能模块二）与最终集成（2412727-刘蔚霖）
 
-【待成员 B（2412727-刘蔚霖，本次最终统筹）实现 `alloc_proc`、`kernel_thread`、`do_wait`、`init_main`、`user_main`、`kernel_execve`、`do_execve`、`load_icode` 及完成三模块整机联调后，在此补充完整四段式提示词、迭代记录并终审本文件。】
+<a id="member-b-prompt"></a>
+
+### Prompt B-1 初始任务与四段式对应
+
+下文摘录本轮任务的整理稿。
+
+> 在现有本地项目完成基础上，保留本人完成的内容，保留报告中已完成的的基本内容和方向。以 lab5 分支的分工和已有代码为准，检查现状，完成缺失的实现与报告内容，并验证成员 B 的工作。请用中文简要给出完成内容、文件位置和验证结果。
+
+以下按课程模板整理上述委托和报告中明确的验收要求。
+
+**[PROMPT]** 在用户完成基础上，完成成员 B 的模块二、双 GDB 分支任务与整机集成。检查八个指定函数的实际现状，补齐首个用户程序的装载、上下文切换、退出及回收。补齐 `report.md` 和 `prompt.md` 的实际缺项。
+
+**[RELY]** 以 `lab5` 分支报告及已有代码为准，复用 `proc.c` 中的 Lab4 内核线程基线、成员 A 的复制逻辑、成员 C 的系统调用和退出逻辑。用 `proc.h`、`pmm.c`、`vmm.c`、`trapentry.S`、`user/libs/syscall.c` 和 `tools/grade.sh` 核对接口与评分条件。
+
+**[GUARANTEE]** 保护已有本地工作内容和成员 A、B、C 的实现及报告记录。在实际 QEMU 和 GDB 中采集结果，保留失败现象和环境差异。沿用分支的评分脚本及断言。
+
+**[SPECIFICATION]** 验证启动 `hello`，检查 ELF 段内容、BSS、用户/内核栈切换、非法缓冲区、指定或任意子进程等待、孤儿过继和资源回收。用宿主 GDB 和客体 GDB 记录 `ecall`、`sret` 的翻译与实际执行。运行 `make qemu`、`make grade`。
+
+### 实现与验证迭代（成员 B）
+
+1. 核对分支和函数，沿用 `alloc_proc` 的整块清零与 `kernel_thread` 的 S 态入口；实现 `wait`、ELF 装载、首进程返回，并以 `hello` 和双 GDB 验证。
+2. macOS 原环境遇到 OpenSBI 下一跳和 BSD `expr` 不兼容，切换已有 Linux/QEMU 4.1.1 调试环境。GCC 13 需要显式启用 `zifencei`，按交叉编译器实际配置设置 `DEFS`。
+3. 首轮评分 `116/130`，串口揭示 `forktest` 的 SLOB 整页回收缺项、`testbss` 的页表目录回收缺项，以及 `divzero` 的 C 未定义行为；修复后重新验证到 `130/130`。另外运行 `forktree`、`waitkill`、`testbss`、`forktest` 和临时 `execprobe` 检查回收与装载回滚。

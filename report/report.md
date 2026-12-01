@@ -6,24 +6,15 @@
 |------|------|
 | **实验名称** | Lab 5: 用户程序 |
 | **小组成员** | 2411046-梁家瑞、2412727-刘蔚霖、2411041-李培涛 |
-| **完成日期** | 2026-12-01（骨架导入、分工确认与成员 C 模块一/四完成）；最终集成完成日期【待填写】 |
+| **完成日期** | 2026-12-01（成员模块集成与整机验收） |
 
 ### 小组分工
 
-本次 Lab5 明确调整最终统筹职责：**2411041-李培涛不再负责最终统筹，最终集成联调、整机验收与报告汇总交付由 2412727-刘蔚霖（成员 B）统筹负责**。
-
-| 成员 | 负责的练习/模块 |
-|------|----------------|
-| 2411041-李培涛（成员 C） | 前期骨架搭建（创建 `lab5` 分支、导入 `lab5_new` 骨架、迁移 lab2/3/4 基线代码、将 `kern/trap/trapentry.S` 的 `RESTORE_ALL` 扩充为用户态/内核态双向返回版）；**功能模块一**：用户态系统调用（`kern/trap/trap.c` 的 `exception_handler()`，`kern/syscall/syscall.c` 的 `syscall()` 与 9 个 `sys_*` 分发函数）；**功能模块四**：其余系统调用/进程控制（`kern/process/proc.c` 的 `do_exit()`、`do_yield()`、`do_kill()`） |
-| 2411046-梁家瑞（成员 A） | **功能模块三**：复制用户进程（`kern/mm/pmm.c` 的 `copy_range()`、`kern/mm/vmm.c` 的 `dup_mmap()`、`kern/process/proc.c` 的 `copy_mm()` 与 `do_fork()`）；**Challenge 2**（说明用户程序何时被预先加载到内存中，与常用操作系统的加载有何区别及原因）；**Challenge 1**（Copy on Write 机制设计分析与状态转换，选做编码） |
-| 2412727-刘蔚霖（成员 B，**本次最终统筹**） | **功能模块二**：创建加载第一个用户进程（`kern/process/proc.c` 的 `alloc_proc()`、`kernel_thread()`、`do_wait()`、`init_main()`、`user_main()`、`kernel_execve()`、`do_execve()`、`load_icode()`）；**分支任务**：双重 GDB 调试 `ecall`/`sret` 系统调用与返回流程；**最终统筹与交付**：三模块合入后的接口集成、整机 `make qemu`/`make grade` 联调验收与截图采集、`report.md`/`prompt.md` 汇总终审与提交 |
-
-**实验报告分工：** 各成员撰写本人负责模块的功能描述、四段式最终提示词、实现迭代过程及本模块局部验证证据；由本次统筹人**成员 B（2412727-刘蔚霖）**在三模块合入后补全实验整体逻辑分析、整机测试与验证（含 `make qemu` 和 `make grade` 截图）以及实验总结与收获，并完成最终核验交付。
-
-**模块交接契约（重要）：**
-- `kern/process/proc.c` 内已按骨架标注区清晰隔离：`//lab5 function2 YOUR CODE` 归成员 B，`//lab5 function3 2411046` 归成员 A（已完成），`//lab5 function4 2411041` 归成员 C（已完成）。
-- `alloc_proc`、`kernel_thread`、`copy_mm`、`do_fork`、`init_main` 处已预置本组 lab4 基线代码并标注“待对应成员按 lab5 更新”，确保仓库在部分模块未合入时所有编译单元可独立编译检查，成员 A/B 拉取分支后直接在各自标注区演进即可。
-- 模块一的 `exception_handler` 同时支持标准 `CAUSE_USER_ECALL`（`tf->epc += 4; syscall();`）与 `CAUSE_BREAKPOINT`（内核态且 `a7 == 10` 时转发 `syscall()`），因此成员 B 的 `kernel_execve` 无论采用手册推荐的“构造 trapframe 跳转 `__trapret`”还是传统 `ebreak` 方案均可无缝对接；`sys_wait` 在转发 `do_wait` 前已增加 `user_mem_check` 保护，防止非法内核指针逃逸；`syscall()` 对非法/未实现系统调用号返回 `-E_INVAL` 而非 panic（符合 `tools/test_lab5.c` 断言）。
+| 成员 | 负责的练习与交付 |
+|------|------------------|
+| 2411046-梁家瑞（成员 A） | 模块三的用户进程复制，含 `copy_range`、`dup_mmap`、`copy_mm`、`do_fork`。Challenge 1 完成 COW 机制设计，Challenge 2 分析用户程序预加载。 |
+| 2412727-刘蔚霖（成员 B） | 模块二的首个用户进程创建、ELF 装载与子进程回收。完成双 GDB 分支任务，负责全组接口联调、整机验收和报告汇总。 |
+| 2411041-李培涛（成员 C） | 导入 Lab5 骨架，迁移 Lab2 至 Lab4 基线，扩充 `RESTORE_ALL`。完成模块一的系统调用分发和模块四的退出、让出 CPU 与终止进程。 |
 
 ---
 
@@ -41,7 +32,7 @@
 | 成员 | 环境与工具 | AI 编程工具 | 底层模型 | 备注 |
 |------|------------|------------|----------|------|
 | 2411046-梁家瑞（成员 A） | Windows 11 + WSL、`riscv64-unknown-elf-gcc`、GNU Make、Git | Codex | GPT-5 | AI 仅辅助检查与润色实验报告结构；负责模块三、Challenge 2/1 |
-| 2412727-刘蔚霖（成员 B，最终统筹） | 【待填写】 | 【待填写】 | 【待填写】 | 负责模块二、分支任务与最终集成验收 |
+| 2412727-刘蔚霖（成员 B，最终统筹） | macOS（Apple Silicon）+ Docker Ubuntu 24.04/aarch64、RISC-V GCC 13.2.0、GNU Make 4.3、QEMU 4.1.1、双 GDB 15.1 | Codex        GPT-6 | 完成模块二、双 GDB 与整机集成验收 |
 | 2411041-李培涛（成员 C） | Windows 11 + WSL、`riscv64-unknown-elf-gcc` (xPack 15.2.0)、`riscv64-unknown-elf-ld` (GNU ld 2.45)、QEMU 4.1.1 | Antigravity | Gemini 4 | 完成骨架搭建、lab2/3/4 迁移与模块一/四实现及隔离验证 |
 
 代码目录：`code/labcodes/lab5/lab5_new`，目标架构 RISC-V 64（Sv39 分页）。
@@ -52,11 +43,16 @@
 
 ### 3.1 本章节的逻辑主线
 
-【待最终统筹人成员 B（2412727-刘蔚霖）在三模块集成后补全。参考主线：Lab5 围绕“用户态如何获得内核服务（模块一） -> 第一个用户进程如何被创建并首次进入 U 态（模块二） -> 用户进程如何复制自身地址空间与上下文（模块三） -> 进程如何主动让出、被终止、退出并被父进程回收（模块四 + `do_wait`）”四条主线展开，并在 `trapentry.S` 中将上下文恢复升级为支持 U/S 双向栈切换的完整版。】
+`proc_init` 创建 `idleproc` 和 `initproc`。调度到 `initproc` 后，它创建 `user_main` 内核线程。线程通过 `kernel_execve` 加载链接进内核的用户 ELF，经 `forkrets → __trapret → sret` 进入 U 态。用户程序通过 `ecall` 请求服务，陷入时 `SAVE_ALL` 借助 `sscratch` 切回该进程的内核栈。系统调用号来自 `a0`，返回值也写回 `a0`，`RESTORE_ALL` 恢复用户上下文之后继续执行。
+
+`fork` 为子进程建立独立的用户映射并复制上下文，父进程得到子 PID，子进程得到 0。时钟中断和 `yield` 提供重新调度的时机，`kill` 标记退出并在需要时唤醒等待中的进程。`do_exit` 释放地址空间、留下退出码并过继孤儿，`do_wait` 才能安全地回收离开 CPU 的子进程内核栈和 PCB。最终由 `initproc` 收完所有后代并核对资源。
 
 ### 3.2 功能的逐步实现
 
-【待最终统筹人成员 B（2412727-刘蔚霖）在三模块集成后补全：结合四个功能模块的依赖顺序，说明为何先补齐双态 Trap 返回与系统调用框架，再打通首进程装载与进程复制，最后以退出/等待/终止闭合进程生命周期。】
+1. 先确立 `SAVE_ALL` 与 `RESTORE_ALL` 的双栈约定，并核对用户封装、Trap 和分发的寄存器 ABI。首个用户程序和后续系统调用共用同一套返回路径。
+2. 复用 Lab4 的内核线程创建路径，打通 `user_main → load_icode`。ELF 入口、用户栈和 `sstatus.SPP` 配齐后，用 `hello` 验证首次进入 U 态及系统调用往返。
+3. 接入 `copy_mm`、`dup_mmap` 和 `copy_range`，让普通 `fork` 保留各自用户页。再把 `do_wait` 与 `do_exit`、`do_kill` 的唤醒、过继和资源回收衔接起来。
+4. 用整机评分和退出后的空闲页数、SLOB 活跃块字节数验证回收。大 BSS 跨多个叶页表，批量 fork 会扩展 SLOB，二者能检验单次 `hello` 启停覆盖不到的资源路径。
 
 ---
 
@@ -136,7 +132,7 @@ static int sys_pgdir(uint64_t arg[]);                   // kern/syscall/syscall.
 - 所有内核与用户态编译单元编译通过，无新增警告；
 - 链接阶段仅报告 `undefined reference to 'do_execve'` 和 `undefined reference to 'do_wait'`，与模块二尚未合入的预期完全一致。
 
-##### 第二次迭代（QEMU 4.1.1 隔离真机验证）
+##### 第二次迭代（QEMU 4.1.1 隔离验证）
 
 使用不提交仓库的临时副本与最小桩（仅提供 `do_wait`/`do_execve` 桩函数），在 RISC-V 64 QEMU 4.1.1 上实测以下路径并全部通过：
 - `CAUSE_USER_ECALL` 分发 `SYS_getpid`：`tf.epc` 由 `0x1000` 前移为 `0x1004`，`tf.gpr.a0 == current->pid`；
@@ -147,40 +143,39 @@ static int sys_pgdir(uint64_t arg[]);                   // kern/syscall/syscall.
 
 **最终结果：**
 - ✅ 模块一全部 11 个函数完成并编译通过
-- ✅ 隔离真机 QEMU 4.1.1 全部用例通过
-- ⏳ 真实用户态 ELF 执行 `ecall`/`sret` 完整闭环与 `make grade` 需待成员 B 模块合入后由最终统筹人成员 B 验收
+- ✅ QEMU 4.1.1 隔离用例全部通过
+- 集成后，成员 B 用真实用户程序 `hello` 验证了系统调用往返，断点记录见本章双 GDB 分支任务。
 
 ---
 
-### 功能模块二：创建加载第一个用户进程功能
+### 功能模块二：创建和加载第一个用户进程
 
 **负责人：** 2412727-刘蔚霖（成员 B，本次最终统筹）
 
 #### 模块功能描述
 
-**需要实现/修改的函数：**
+实现位于 `kern/process/proc.c`。Lab4 已能调度内核线程。Lab5 在这个基础上，让同一个进程装入用户程序，并从 ELF 入口开始以 U 态执行。以默认的 `hello` 为例，PID 1 的 `initproc` 创建 PID 2，随后等待它退出。PID 2 先以内核线程运行 `user_main`，装入 ELF 后仍使用原来的 PID 和内核栈。
 
-```c
-static struct proc_struct *alloc_proc(void);                                   // kern/process/proc.c
-int kernel_thread(int (*fn)(void *), void *arg, uint32_t clone_flags);         // kern/process/proc.c
-int do_wait(int pid, int *code_store);                                         // kern/process/proc.c
-static int load_icode(unsigned char *binary, size_t size);                     // kern/process/proc.c
-int do_execve(const char *name, size_t len, unsigned char *binary, size_t size); // kern/process/proc.c
-static int kernel_execve(const char *name, unsigned char *binary, size_t size);  // kern/process/proc.c
-static int user_main(void *arg);                                               // kern/process/proc.c
-static int init_main(void *arg);                                               // kern/process/proc.c
-```
+| 函数 | 实现要点 | 验证依据 |
+|------|----------|----------|
+| `alloc_proc` | 沿用整块清零初始化，退出码、等待状态和亲属链初值均为零，再设置 `PROC_UNINIT`、初始 PID 和内核页表。 | 对照源码核对初值，评分中的 Process Create 另行检查 idle 和 init 的状态及父子关系。 |
+| `kernel_thread` | 把入口函数和参数存入 `s0/s1`，令内核线程首次返回到 S 态的 `kernel_thread_entry`。 | 工程的 `entry.S` 取出两者并调用入口，启动日志显示后续的 PID 2 成功运行。 |
+| `init_main` | 创建 `user_main`，循环调用 `do_wait(0, NULL)`，收完后代后核对进程数、空闲页数和 SLOB 活跃块字节数。 | `hello`、`forktree` 和 `forktest` 退出后均打印 `init check memory pass.`。 |
+| `user_main` | 默认选择嵌入的 `hello`，评分构建则按 `TEST`、`TESTSTART`、`TESTSIZE` 选择对应 ELF。 | 默认启动行显示 `name = "hello"`，评分逐个运行 13 个用户程序。 |
+| `kernel_execve` | 装载成功后关闭中断，将当前陷阱帧交给 `forkrets → __trapret`。 | 双 GDB 在首次返回用户态的 `sret` 前看到 `SPP=0`，在返回后命中 `_start`。 |
+| `do_execve` | 校验名字和映像缓冲区。装载新程序期间保留旧地址空间，成功后释放旧 `mm` 的引用。 | 临时用例 `execprobe` 覆盖非法缓冲区、错误入口回滚及同 PID 成功换入 `hello`。 |
+| `load_icode` | 校验 ELF 头和装载段，逐页清零后复制文件内容，设置页权限，保留栈底保护页。陷阱帧中的 `epc` 取 ELF 入口，`sp` 取 `USTACKTOP`。 | `testbss` 检查大 BSS 的初值。GDB 在新程序入口测得 `pc=0x800020`、`sp=0x80000000`。 |
+| `do_wait` | 支持等待任意或指定子进程。子进程仍在运行时，父进程以 `WT_CHILD` 睡眠。找到僵尸后写回退出码、摘链并释放内核栈与 PCB。 | `exit` 校验指定子进程的退出码及重复等待，`badarg` 检查无效退出码指针。 |
 
-**功能说明：**
-负责将系统从内核线程阶段推进到首个用户程序真正运行在 U 态：`alloc_proc` 补充初始化 `exit_code`/`wait_state`/`cptr`/`yptr`/`optr`；`init_main` 创建 `user_main` 并循环调用 `do_wait(0, NULL)` 回收全部用户进程及校验内存守恒；`user_main` 通过 `KERNEL_EXECVE` 宏调用 `kernel_execve`；`do_execve` 清理旧 `mm` 并调用 `load_icode` 解析 ELF、建立用户虚拟内存布局、页表和用户栈并构造 U 态 `trapframe`；`kernel_execve` 将控制流送入 `__trapret` 完成首次 `S -> U` 特权级切换。
+#### 提示词与协作记录
 
-#### 最终提示词
-
-【待成员 B（2412727-刘蔚霖）完成后补充，并同步记录至 `prompt.md` 的 Prompt B 章节。】
+原始任务的整理、四段式说明和三次实现与验证记录见 [Prompt B](./prompt.md#member-b-prompt)。
 
 #### 实现迭代过程
 
-【待成员 B（2412727-刘蔚霖）完成后补充。】
+1. 对照 `proc.h`、`vmm.c`、`trapentry.S` 和系统调用 ABI 实现模块二。选择直接构造用户 `trapframe` 的路径，令 `sp = USTACKTOP`、`epc = e_entry`、`SPP = 0`。在 QEMU 4.1.1 中拿到 `hello pass.` 和 `init check memory pass.`。
+2. 首轮整机评分为 `116/130`。`forktest` 输出通过后，`init_main` 的空闲页断言失败，定位到 SLOB 已空的页仍留在自身空闲链表中。单独检查 `testbss` 日志也发现空闲页断言失败，定位到 `exit_range` 只检查当前 VMA 覆盖的索引，可能提前释放仍含其他叶页表的中间目录。修复 `kern/mm/kmalloc.c` 的整页归还和活跃块计数，以及 `kern/mm/pmm.c` 的整目录判空。
+3. `divzero` 的 C 表达式 `1 / zero` 在 GCC 13 优化后输出 0。将用户测试改为显式执行 RV64 `divw` 并断言结果为 -1，保留原评分规则。重新跑整机评分达到 `130/130`；独立复测 `testbss` 和 `forktest` 均通过退出后的内存检查。
 
 ---
 
@@ -215,7 +210,7 @@ int do_fork(uint32_t clone_flags, uintptr_t stack, struct trapframe *tf);       
 3. `copy_mm` 按 `mm_create -> setup_pgdir -> dup_mmap` 的逆序执行 `exit_mmap -> put_pgdir -> mm_destroy`，防止失败路径泄漏；
 4. `do_fork` 在资源全部准备完成后才在关中断区内登记 PID、哈希表和父子关系，故此前失败只需释放 `mm`、内核栈和 PCB。
 
-已执行 `git diff --check` 并核对 `do_fork -> copy_mm -> dup_mmap -> copy_range` 调用链。首次构建因非登录 shell 未加载交叉编译器路径而停止；改用 WSL 登录环境加载现有工具链后，全部 C/汇编编译单元成功，最终链接仅因成员 B 尚未实现 `do_execve`、`do_wait` 而停止。待成员 B 模块就绪后进行整机验证。
+已执行 `git diff --check` 并核对 `do_fork -> copy_mm -> dup_mmap -> copy_range` 调用链。首次构建因非登录 shell 未加载交叉编译器路径而停止；改用 WSL 登录环境加载现有工具链后，全部 C/汇编编译单元成功，当时的链接停在尚缺的 `do_execve` 和 `do_wait`。接入模块二后，`exit` 和 `forktest` 分别验证了父子进程返回与批量创建、回收。
 
 ---
 
@@ -245,7 +240,7 @@ int do_kill(int pid);           // kern/process/proc.c
 
 #### 实现迭代过程
 
-##### 第一次迭代（设计与隔离真机验证）
+##### 第一次迭代（设计与隔离验证）
 
 本模块代码一次编译通过，随后在 RISC-V 64 QEMU 4.1.1 隔离验证中实测覆盖全部核心路径与边界条件：
 - `do_yield()` 返回 `0` 且 `current->need_resched == 1`；
@@ -257,8 +252,8 @@ int do_kill(int pid);           // kern/process/proc.c
 
 **最终结果：**
 - ✅ `do_exit`、`do_yield`、`do_kill` 实现完成并编译通过
-- ✅ 隔离真机 QEMU 4.1.1 全部状态迁移、唤醒、孤儿过继与物理页守恒验证通过
-- ⏳ 与模块二 `do_wait` 及用户态 `exit`/`spin`/`waitkill`/`yield` 的联调验收待成员 B 模块合入后由最终统筹人成员 B 执行
+- ✅ QEMU 4.1.1 隔离测试通过，覆盖状态迁移、唤醒、孤儿过继与物理页守恒
+- 集成后，`exit`、`spin` 和 `yield` 通过整机评分，`waitkill` 在单独运行时也通过退出后的内存检查。
 
 ---
 
@@ -266,7 +261,45 @@ int do_kill(int pid);           // kern/process/proc.c
 
 **负责人：** 2412727-刘蔚霖（成员 B）
 
-【待三模块合入后，由成员 B 在真实用户程序上执行双重 GDB 观测 `ecall`/`sret` 与 QEMU TCG 翻译流程并补充记录。】
+本次选取 `hello` 的 `getpid()`。用户封装把系统调用号 18 放在 `a0`，内核把 PID 写回同一个寄存器。通过同一次运行的两个调试会话，可以把客体寄存器的变化与 QEMU 内部的翻译和异常处理对应起来。
+
+#### 客体 GDB 观察首进程、陷入和返回
+
+内层使用 `gdb-multiarch bin/kernel` 连接 QEMU。首次命中 `__trapret` 末尾的 `sret` 时，`sepc=0x800020`、`SPP=0`。继续到 `0x800020` 的硬件断点，用户栈顶为 `0x80000000`。随后在 `a0 == 18` 时截取同一次系统调用的客体记录。
+
+```text
+getpid before ecall: pc=0x8000a0 a0=18 sp=0x7fffff50
+trap entry: pc=0xffffffffc0200ed8 scause=8 sepc=0x8000a0 sp=0x7fffff50 SPP=0
+stack swap: sp=0xffffffffc049b000 sscratch=0x7fffff50
+dispatch: tf.epc=0x8000a4 tf.sp=0x7fffff50 tf.a0=18 sscratch=0x0
+syscall sret: sepc=0x8000a4 a0=2 sp=0x7fffff50 sscratch=0xffffffffc049b000
+U after sret: pc=0x8000a4 a0=2 sp=0x7fffff50
+```
+
+在 `__alltraps` 入口，硬件已经保存了 `sepc`，而 `sp` 仍指向用户栈。执行 `csrrw sp,sscratch,sp` 后，`sp` 才变为该进程的内核栈顶。`exception_handler` 将陷阱帧中的 PC 从 `0x8000a0` 前移到 `0x8000a4`，越过一条四字节的 `ecall`。最后一次断点确认 `sret` 返回到了这条指令之后，用户栈指针恢复，`a0` 中的值从调用号 18 变为 PID 2。
+
+#### 宿主 GDB 观察 QEMU 翻译和执行
+
+外层使用原生 GDB 调试带符号、按 `-O0` 构建的 QEMU 4.1.1。下列输出来自与客体记录相同的 QEMU 进程。
+
+```text
+TCG trans_ecall: pc=0x8000a0
+TCG generate_exception: pc=0x8000a0 exception=8
+RUN riscv_raise_exception: pc=0x8000a0 priv=0 a0=18 exception=8
+RUN delegated trap: from=0 scause=8 sepc=0x8000a0 pc=0xffffffffc0200ed8 SPP=0
+RUN helper_sret: from=1 pc=0xffffffffc0200f9e sepc=0x8000a4 SPP=0 sp=0x7fffff50 sscratch=0xffffffffc049b000 a0=2
+RUN helper_sret: to=0 retpc=0x8000a4 SIE=1
+```
+
+翻译时，`trans_ecall` 调用 `generate_exception` 生成触发异常的代码，`trans_sret` 为返回指令生成对 `helper_sret` 的调用。运行到用户的 `ecall` 后，`riscv_raise_exception` 报告异常 8，`riscv_cpu_do_interrupt` 把异常委派给 S 态，入口 PC 与客体的 `__alltraps` 地址吻合。返回时，`helper_sret` 根据 `SPP=0` 恢复 U 态，返回地址与客体最终停下的 PC 均为 `0x8000a4`。
+
+#### 复现方法
+
+1. 在宿主 GDB 中启动带 `-S -gdb tcp:127.0.0.1:1245` 的 QEMU。翻译断点设在 `trans_ecall`、`trans_sret`，用 `ctx->base.pc_next` 筛选客体地址。执行阶段断在 `riscv_raise_exception`、`cpu_helper.c:566` 和 `helper_sret`。
+2. 在客体 GDB 中执行 `target remote 127.0.0.1:1245`。用 `riscv64-unknown-elf-objdump -d` 分别在 `obj/__user_hello.out` 和 `bin/kernel` 定位本次构建的 `ecall`、`sret`。本次客体条件断点为 `hbreak *0x8000a0 if $a0 == 18`。
+3. 沿 `__alltraps → syscall → __trapret` 设置断点，最后停在用户 `ecall` 的下一条指令。外层命中断点后继续运行 QEMU，内层才能到达下一个观测点。
+
+源码参考 [QEMU 4.1.1 特权指令翻译](https://github.com/qemu/qemu/blob/v4.1.1/target/riscv/insn_trans/trans_privileged.inc.c)、[异常委派](https://github.com/qemu/qemu/blob/v4.1.1/target/riscv/cpu_helper.c)和 [`helper_sret`](https://github.com/qemu/qemu/blob/v4.1.1/target/riscv/op_helper.c)。
 
 ---
 
@@ -292,25 +325,25 @@ Lab5 的用户程序在构建内核时就被编译为二进制，再由链接过
 
 ## 五、测试与验证
 
-### 5.1 模块级局部验证（已完成部分）
+### 5.1 模块级验证
 
 #### 成员 A（2411046-梁家瑞）：静态核验与构建边界（2026-12-01）
 
 - `git diff --check` 通过，成员 A 的 `function3` 标注均已将 `YOUR CODE` 替换为 `2411046`；
 - 静态核对普通 `fork` 独立复制、`CLONE_VM` 共享、`mm_count`、子进程 `pgdir`、父子返回值和失败回滚路径；
-- 使用 WSL 登录环境中的现有 RISC-V 工具链完成编译，全部 C/汇编编译单元成功；最终链接仅因成员 B 尚未实现 `do_execve`、`do_wait` 而停止，故不虚构 QEMU/grade 结果，动态验证待成员 B 模块就绪后由最终统筹人完成。
+- 使用 WSL 登录环境中的现有 RISC-V 工具链完成编译，全部 C/汇编编译单元成功；当时尚缺 `do_execve` 和 `do_wait`，链接停在这两个符号。模块集成后的运行结果见 5.2 和 5.3 节。
 
 #### 成员 C（2411041-李培涛）：编译与 QEMU 4.1.1 隔离实测（2026-12-01）
 
-1. **仓库原状构建命令**（`code/labcodes/lab5/lab5_new`）：
+1. **模块二接入前的构建命令**（`code/labcodes/lab5/lab5_new`）：
    ```sh
    make clean
    make DEFS="-march=rv64imac_zicsr_zifencei -mabi=lp64"
    ```
-   实测结果：全部内核与用户态 `.c`/`.S` 文件编译通过（仅上游 `user/testbss.c:29` 故意越界写触发 GCC 15 `-Warray-bounds` 警告）；链接阶段仅提示缺少成员 B 尚未实现的 `do_execve` 与 `do_wait`，成员 C 与前置迁移符号全部解析无误。
+   实测结果：全部内核与用户态 `.c`/`.S` 文件编译通过（仅上游 `user/testbss.c:29` 故意越界写触发 GCC 15 `-Warray-bounds` 警告）；当时链接阶段仅提示缺少 `do_execve` 与 `do_wait`，成员 C 与前置迁移符号全部解析无误。
 
-2. **临时副本隔离真机运行（QEMU 4.1.1，不提交桩文件）**：
-   在临时副本中以最小 `do_wait`/`do_execve` 桩替代模块二未合入符号并运行真机自检，实际串口关键输出如下：
+2. **临时副本隔离运行（QEMU 4.1.1，不提交桩文件）**：
+   在临时副本中以最小 `do_wait`/`do_execve` 桩替代模块二未合入符号并在 QEMU 上自检，实际串口关键输出如下：
    ```text
    memory management: default_pmm_manager
    physical memory map: memory: 0x0000000080000000, [0000000080000000, 0000000087ffffff].
@@ -331,11 +364,52 @@ Lab5 的用户程序在构建内核时就被编译为二进制，再由链接过
    [Member C] Module 4 (do_yield + do_kill + do_exit + orphan + mm free + fault kill) PASS
    === [Member C Verification] ALL PASSED ===
    ```
-   **验证边界说明**：以上实测证明了 lab2/3/4 迁移基线、`exception_handler`、`syscall` 分发与非法号拦截、`sys_*` 转发与用户指针校验、`do_yield`/`do_kill`/`do_exit` 状态机、孤儿过继以及用户地址空间回收零泄漏在 RISC-V 64 真实 QEMU 4.1.1 下成立；成员 A 的模块三已完成并通过编译单元检查，但真实用户态程序（`hello`/`exit`/`spin`/`forktest` 等）通过硬件 `ecall`/`sret` 穿越 `RESTORE_ALL`/`SAVE_ALL` 以及 `make grade` 整机评分尚未运行，需待成员 B 合入模块二后由统筹人成员 B 统一验收。
+   这次隔离运行验证了异常分发、退出、唤醒和孤儿过继。子线程及孙线程回收前后均有 31585 个空闲页。真实用户 ELF 的陷入与返回随后由成员 B 用双 GDB 观测。
 
-### 5.2 整机集成验证（`make qemu` 与 `make grade`）
+#### 成员 B（2412727-刘蔚霖）：局部回归与动态验证（2026-12-01）
 
-【待最终统筹人成员 B（2412727-刘蔚霖）完成模块二并合入后运行 `make qemu` 和 `make grade`，粘贴真实输出并在 `report/images/` 中保存并引用对应测试截图。】
+- `exit` 验证阻塞等待、按 PID 读取退出码、重复等待失败；`badarg` 验证非法退出码指针；`waitkill` 和 `forktree` 在同一环境单独运行，用户后代全部退出并通过内存检查。
+- 在临时副本中额外运行 `execprobe`。非法地址返回 `-E_INVAL`；将有效 ELF 的入口改为未映射地址后返回 `-E_INVAL_ELF`，原程序继续运行；恢复入口后，用同一个 PID 成功运行新映像 `hello`，最后通过 `init check memory pass.`。
+- `testbss` 和 `forktest` 在评分外再次独立启动，均打印 `init check memory pass.`。大 BSS 的多页表回收和 32 子进程的 PCB 批量回收均通过检查。
+
+### 5.2 整机启动与资源回收
+
+成员 B 在 Ubuntu 24.04/aarch64 使用 RISC-V GCC 13.2.0、QEMU 4.1.1 和默认 OpenSBI v0.4 进行验收。macOS 上的 QEMU 11.1.2 使用默认 OpenSBI 1.8.1 时，工程原有启动参数使固件下一跳为 0。在 Linux 中将 `riscv64-unknown-elf-gcc` 所在目录加入 `PATH` 后执行以下命令。工作目录为 `code/labcodes/lab5/lab5_new`。
+
+```sh
+export QEMU=/opt/qemu-build/riscv64-softmmu/qemu-system-riscv64
+export DEFS="-march=rv64imac_zicsr_zifencei -mabi=lp64"
+make -j4
+make qemu
+```
+
+```text
+kernel_execve: pid = 2, name = "hello".
+Hello world!!.
+I am process 2.
+hello pass.
+all user-mode processes have quit.
+init check memory pass.
+```
+
+前三行串起了同一个 PID 的两个执行阶段。内核装载 `hello` 时记录 PID 2，用户程序调用 `getpid()` 后也读到 2。最后一行出现在 `init_main` 的进程数、链表和内存计数断言之后，此时用户进程已全部回收。
+
+![图 1　QEMU 中 hello 以 PID 2 运行，退出后内核内存检查通过](./images/lab5-make-qemu.png)
+
+### 5.3 整机评分
+
+在同一环境下运行 `make GDB=gdb-multiarch GRADE_TMP="$(mktemp -d)" grade`。评分脚本在临时副本中注入 Process Create、Syscall 和 Process Control 三项内核检查，并逐个构建、运行 13 个用户程序。每个程序的行为检查占 7 分，通用输出检查占 3 分。
+
+```text
+forktest:                (s)
+  -check result:                             OK
+  -check output:                             OK
+Total Score: 130/130
+```
+
+![图 2　make grade 的末三项测试通过，总分 130/130](./images/lab5-make-grade.png)
+
+`testbss` 的评分项检查 BSS 初值及越界写时的输出。首轮运行已经出现预期输出，但随后的内核空闲页断言仍然失败。修复页表回收后，单独启动 `testbss`，串口继续输出到 `init check memory pass.`。这一步验证了用户程序结束后的资源状态。
 
 ---
 
@@ -343,10 +417,10 @@ Lab5 的用户程序在构建内核时就被编译为二进制，再由链接过
 
 ### 对操作系统的理解
 
-【待最终统筹人成员 B（2412727-刘蔚霖）在集成验收后汇总三位成员体会，补充：
-1. 本实验重要知识点（特权级切换、用户栈/内核栈双栈切换与 `sscratch`、系统调用 ABI、ELF 装载、进程地址空间复制、僵尸/孤儿进程回收）与 OS 原理的对应关系与差异；
-2. OS 原理中重要但本实验未覆盖的知识点（如从磁盘文件系统按需分页加载、真正的 COW、多核同步与抢占式调度策略、信号机制等）。】
+首个用户程序能否运行取决于 ELF 入口、请求的页权限和特权状态能否同时满足。双 GDB 里同一个 `ecall` 的用户 PC 先写到 `sepc`，由客体内核前移 4 字节，再由 `sret` 使用新的地址返回。两个栈通过 `sscratch` 交接，使陷入时仍可在可信的内核栈上处理请求。用户态参数还要经过 VMA 与 PTE 检查，进程私有页和内核对象则需要分别核对生命周期。
+
+本实验的 ELF 由链接器嵌入内核，装载时立即分配用户页。普通 `fork` 逐页复制，进程管理在单核环境运行。文件系统按需分页、编码并验证 COW、多核同步和完整信号机制属于这里尚未覆盖的实现。
 
 ### AI 协作开发的经验
 
-【待最终统筹人成员 B（2412727-刘蔚霖）汇总各成员协作经验。成员 C 阶段性记录：在模块一与模块四实现前先逐行核对 `tools/test_lab5.c` 和 `user/libs/syscall.c` 的真实断言，提前规避了“非法系统调用号 panic 导致评分失败”“`sys_pgdir` 调用未定义 `print_pgdir` 导致链接失败”以及“multilib `ld --format=default` 回退 32 位目标”三类隐蔽问题，并通过临时副本隔离桩在 QEMU 4.1.1 上完成了可复核的真机验证。】
+成员 C 先核对真实 ABI 和评分断言，再用隔离 QEMU 验证异常分发、退出与过继。成员 A 依据实际接口完成地址空间复制与失败回滚，AI 辅助整理报告。成员 B 集成时用真实串口日志区分固件未启动、用户用例未达到预期和退出后资源回收失败。首轮 `testbss` 已满足评分脚本里的输出匹配，但完整串口仍有内存断言失败。保留宿主、客体与串口观测，以及评分和独立回归两组结果，才能把实现结论追溯到具体步骤。

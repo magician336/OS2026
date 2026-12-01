@@ -12,6 +12,10 @@
 #include <stdlib.h>
 #include <assert.h>
 #include <unistd.h>
+#include <sbi.h>
+#ifdef DEBUG_GRADE
+#include <kmonitor.h>
+#endif
 
 /* ------------- process/thread mechanism design&implementation -------------
 (an simplified Linux process/thread mechanism )
@@ -125,15 +129,15 @@ void cpu_idle(void)
     }
 }
 
-//lab5 function2 YOUR CODE update alloc_proc
-// [lab4 基线，待成员 B(2412727) 按 lab5 function2 补充 exit_code / wait_state / cptr / yptr / optr 初始化]
+//lab5 function2 2412727
 static struct proc_struct *
 alloc_proc(void)
 {
     struct proc_struct *proc = kmalloc(sizeof(struct proc_struct));
     if (proc != NULL)
     {
-        memset(proc, 0, sizeof(struct proc_struct));
+        // 新进程的退出码、等待状态和亲属链指针均从零开始。
+        memset(proc, 0, sizeof(*proc));
         proc->state = PROC_UNINIT;
         proc->pid = -1;
         proc->pgdir = boot_pgdir_pa;
@@ -281,8 +285,8 @@ find_proc(int pid)
     return NULL;
 }
 
-//lab5 function2 YOUR CODE update kernel_thread
-// [lab4 基线，待成员 B(2412727) 按 lab5 function2 核对并更新]
+//lab5 function2 2412727
+// 首次以 S 态进入 kernel_thread_entry，由 s0、s1 传递入口函数和参数。
 int kernel_thread(int (*fn)(void *), void *arg, uint32_t clone_flags)
 {
     struct trapframe tf;
@@ -389,8 +393,278 @@ bad_mm:
 }
 
 
-//lab5 function2 YOUR CODE
-// [待成员 B(2412727) 实现: do_wait / load_icode / do_execve / kernel_execve]
+//lab5 function2 2412727
+// 检查 VMA 权限后再逐页核对映射，栈底保护页也在 VMA 范围内。
+static bool
+proc_mem_check(struct mm_struct *mm, uintptr_t addr, size_t len, bool write)
+{
+    if (!user_mem_check(mm, addr, len, write))
+    {
+        return 0;
+    }
+    if (mm != NULL)
+    {
+        pte_t required = PTE_V | PTE_U | (write ? PTE_W : PTE_R);
+        for (uintptr_t va = ROUNDDOWN(addr, PGSIZE); va < addr + len; va += PGSIZE)
+        {
+            pte_t *pte = get_pte(mm->pgdir, va, 0);
+            if (pte == NULL || (*pte & required) != required)
+            {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
+int do_wait(int pid, int *code_store)
+{
+    if (pid < 0)
+    {
+        return -E_BAD_PROC;
+    }
+    if (code_store != NULL &&
+        !proc_mem_check(current->mm, (uintptr_t)code_store, sizeof(*code_store), 1))
+    {
+        return -E_INVAL;
+    }
+
+    for (;;)
+    {
+        bool intr_flag;
+        local_intr_save(intr_flag);
+        struct proc_struct *child = (pid == 0) ? current->cptr : find_proc(pid);
+        if (child == NULL || child->parent != current)
+        {
+            local_intr_restore(intr_flag);
+            return -E_BAD_PROC;
+        }
+        while (child->state != PROC_ZOMBIE && pid == 0 && child->optr != NULL)
+        {
+            child = child->optr;
+        }
+        if (child->state == PROC_ZOMBIE)
+        {
+            if (code_store != NULL)
+            {
+                memcpy(code_store, &child->exit_code, sizeof(*code_store));
+            }
+            unhash_proc(child);
+            remove_links(child);
+            local_intr_restore(intr_flag);
+            put_kstack(child);
+            kfree(child);
+            return 0;
+        }
+        // 关中断时登记等待，避免在检查子进程与进入睡眠之间错过唤醒。
+        current->state = PROC_SLEEPING;
+        current->wait_state = WT_CHILD;
+        local_intr_restore(intr_flag);
+        schedule();
+        if (current->flags & PF_EXITING)
+        {
+            do_exit(-E_KILLED);
+        }
+    }
+}
+
+static int
+load_icode(unsigned char *binary, size_t size)
+{
+    enum { ELFCLASS64 = 2, ELFDATA2LSB = 1, ET_EXEC = 2, EM_RISCV = 243 };
+    struct elfhdr elf;
+    if (size < sizeof(elf))
+    {
+        return -E_INVAL_ELF;
+    }
+    memcpy(&elf, binary, sizeof(elf));
+    if (elf.e_magic != ELF_MAGIC || elf.e_elf[0] != ELFCLASS64 ||
+        elf.e_elf[1] != ELFDATA2LSB || elf.e_type != ET_EXEC ||
+        elf.e_machine != EM_RISCV || elf.e_phentsize != sizeof(struct proghdr) ||
+        elf.e_phoff > size || elf.e_phnum > (size - elf.e_phoff) / sizeof(struct proghdr))
+    {
+        return -E_INVAL_ELF;
+    }
+
+    const uintptr_t stack_bottom = USTACKTOP - USTACKSIZE;
+    struct mm_struct *mm = mm_create();
+    if (mm == NULL)
+    {
+        return -E_NO_MEM;
+    }
+    int ret = setup_pgdir(mm);
+    if (ret != 0)
+    {
+        goto free_mm;
+    }
+
+    uintptr_t previous_end = USERBASE;
+    bool executable_entry = 0;
+    for (size_t i = 0; i < elf.e_phnum; i++)
+    {
+        struct proghdr ph;
+        memcpy(&ph, binary + elf.e_phoff + i * sizeof(ph), sizeof(ph));
+        if (ph.p_type != ELF_PT_LOAD)
+        {
+            continue;
+        }
+        ret = -E_INVAL_ELF;
+        if (ph.p_filesz > ph.p_memsz || ph.p_offset > size ||
+            ph.p_filesz > size - ph.p_offset)
+        {
+            goto free_mappings;
+        }
+        if (ph.p_memsz == 0)
+        {
+            continue;
+        }
+
+        // 课程链接脚本按虚拟地址排列可装载段，各段占用独立的页。
+        if (ph.p_va < previous_end || ph.p_va >= stack_bottom ||
+            ph.p_memsz > stack_bottom - ph.p_va)
+        {
+            goto free_mappings;
+        }
+        uintptr_t end = ph.p_va + ph.p_memsz;
+        previous_end = ROUNDUP(end, PGSIZE);
+        uint32_t vm_flags = 0, perm = PTE_U;
+        if (ph.p_flags & ELF_PF_R)
+        {
+            vm_flags |= VM_READ;
+            perm |= PTE_R;
+        }
+        if (ph.p_flags & ELF_PF_W)
+        {
+            vm_flags |= VM_WRITE;
+            perm |= PTE_R | PTE_W;
+        }
+        if (ph.p_flags & ELF_PF_X)
+        {
+            vm_flags |= VM_EXEC;
+            perm |= PTE_X;
+            executable_entry |= (ph.p_va <= elf.e_entry && elf.e_entry < end);
+        }
+        if (vm_flags == 0)
+        {
+            goto free_mappings;
+        }
+        if ((ret = mm_map(mm, ph.p_va, ph.p_memsz, vm_flags, NULL)) != 0)
+        {
+            goto free_mappings;
+        }
+
+        uintptr_t file_end = ph.p_va + ph.p_filesz;
+        for (uintptr_t va = ROUNDDOWN(ph.p_va, PGSIZE); va < end; va += PGSIZE)
+        {
+            struct Page *page = pgdir_alloc_page(mm->pgdir, va, perm);
+            if (page == NULL)
+            {
+                ret = -E_NO_MEM;
+                goto free_mappings;
+            }
+            unsigned char *kva = page2kva(page);
+            // 先清零整页，再复制本页的文件数据，BSS 自然保留为零。
+            memset(kva, 0, PGSIZE);
+            uintptr_t start = (va < ph.p_va) ? ph.p_va : va;
+            uintptr_t limit = (va + PGSIZE < file_end) ? va + PGSIZE : file_end;
+            if (start < limit)
+            {
+                memcpy(kva + (start - va), binary + ph.p_offset + (start - ph.p_va),
+                       limit - start);
+            }
+        }
+    }
+    if (!executable_entry || (elf.e_entry & 1))
+    {
+        ret = -E_INVAL_ELF;
+        goto free_mappings;
+    }
+    if ((ret = mm_map(mm, stack_bottom, USTACKSIZE, VM_READ | VM_WRITE | VM_STACK, NULL)) != 0)
+    {
+        goto free_mappings;
+    }
+    // 栈底留一页不映射，用来检测栈向下越界。
+    for (uintptr_t va = stack_bottom + PGSIZE; va < USTACKTOP; va += PGSIZE)
+    {
+        struct Page *page = pgdir_alloc_page(mm->pgdir, va, PTE_U | PTE_R | PTE_W);
+        if (page == NULL)
+        {
+            ret = -E_NO_MEM;
+            goto free_mappings;
+        }
+        memset(page2kva(page), 0, PGSIZE);
+    }
+
+    mm_count_inc(mm);
+    current->mm = mm;
+    current->pgdir = PADDR(mm->pgdir);
+    lsatp(current->pgdir);
+    flush_tlb();
+    asm volatile("fence.i" ::: "memory");
+
+    struct trapframe *tf = current->tf;
+    uintptr_t status = tf->status;
+    memset(tf, 0, sizeof(*tf));
+    tf->gpr.sp = USTACKTOP;
+    tf->epc = elf.e_entry;
+    tf->status = (status | SSTATUS_SPIE) & ~(SSTATUS_SPP | SSTATUS_SIE);
+    return 0;
+
+free_mappings:
+    exit_mmap(mm);
+    put_pgdir(mm);
+free_mm:
+    mm_destroy(mm);
+    return ret;
+}
+
+int do_execve(const char *name, size_t len, unsigned char *binary, size_t size)
+{
+    struct mm_struct *old_mm = current->mm;
+    char new_name[PROC_NAME_LEN + 1] = {0};
+    if (len > PROC_NAME_LEN)
+    {
+        len = PROC_NAME_LEN;
+    }
+    if ((len != 0 && !proc_mem_check(old_mm, (uintptr_t)name, len, 0)) ||
+        !proc_mem_check(old_mm, (uintptr_t)binary, size, 0))
+    {
+        return -E_INVAL;
+    }
+    if (len != 0)
+    {
+        memcpy(new_name, name, len);
+    }
+
+    // ELF 可能位于旧地址空间，装载成功后才能释放旧页表。
+    int ret = load_icode(binary, size);
+    if (ret != 0)
+    {
+        return ret;
+    }
+    if (old_mm != NULL && mm_count_dec(old_mm) == 0)
+    {
+        exit_mmap(old_mm);
+        put_pgdir(old_mm);
+        mm_destroy(old_mm);
+    }
+    set_proc_name(current, new_name);
+    return 0;
+}
+
+static int
+kernel_execve(const char *name, unsigned char *binary, size_t size)
+{
+    int ret = do_execve(name, strlen(name), binary, size);
+    if (ret == 0)
+    {
+        // 返回汇编先写 sscratch 再执行 sret，这段切栈窗口须关闭 S 态中断。
+        intr_disable();
+        forkrets(current->tf);
+        panic("kernel_execve returned after forkrets.\n");
+    }
+    return ret;
+}
 
 
 //lab5 function3 2411046
@@ -560,15 +834,52 @@ int do_kill(int pid)
 #define KERNEL_EXECVE2(x, xstart, xsize) __KERNEL_EXECVE2(x, xstart, xsize)
 
 
-//lab5 function2 YOUR CODE
-// [lab4 基线，待成员 B(2412727) 按 lab5 function2 实现 user_main 并更新 init_main]
+//lab5 function2 2412727
+static int
+user_main(void *arg)
+{
+#ifdef TEST
+    int ret = KERNEL_EXECVE2(TEST, TESTSTART, TESTSIZE);
+#else
+    int ret = KERNEL_EXECVE(hello);
+#endif
+    panic("kernel_execve failed: %e.\n", ret);
+}
+
 static int
 init_main(void *arg)
 {
-    cprintf("this initproc, pid = %d, name = \"%s\"\n", current->pid, get_proc_name(current));
-    cprintf("To U: \"%s\".\n", (const char *)arg);
-    cprintf("To U: \"en.., Bye, Bye. :)\"\n");
-    return 0;
+    size_t free_pages_before = nr_free_pages();
+    size_t allocated_before = kallocated();
+
+    int pid = kernel_thread(user_main, NULL, 0);
+    if (pid <= 0)
+    {
+        panic("cannot create user_main: %e.\n", pid);
+    }
+    while (do_wait(0, NULL) == 0)
+    {
+        // 一并回收 user_main 和过继给 initproc 的后代。
+    }
+
+    cprintf("all user-mode processes have quit.\n");
+    assert(initproc->cptr == NULL && initproc->yptr == NULL && initproc->optr == NULL);
+    assert(nr_process == 2);
+    assert(list_next(&proc_list) == &initproc->list_link);
+    assert(list_prev(&proc_list) == &initproc->list_link);
+    assert(nr_free_pages() == free_pages_before);
+    assert(kallocated() == allocated_before);
+    cprintf("init check memory pass.\n");
+
+#ifdef DEBUG_GRADE
+    // 完成检查后进入监视器，供评分脚本的 GDB 在 readline 处停下。
+    kmonitor(NULL);
+#endif
+    sbi_shutdown();
+    while (1)
+    {
+        schedule();
+    }
 }
 
 //lab4 请补充你在lab4中的代码
@@ -598,7 +909,7 @@ void proc_init(void)
 
     current = idleproc;
 
-    int pid = kernel_thread(init_main, "Hello world!!", 0);
+    int pid = kernel_thread(init_main, NULL, 0);
     if (pid <= 0)
     {
         panic("create init_main failed.\n");

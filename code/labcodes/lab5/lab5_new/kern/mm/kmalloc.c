@@ -76,6 +76,7 @@ typedef struct bigblock bigblock_t;
 static slob_t arena = {.next = &arena, .units = 1};
 static slob_t *slobfree = &arena;
 static bigblock_t *bigblocks;
+static size_t slob_used;
 
 static void *__slob_get_free_pages(gfp_t gfp, int order)
 {
@@ -111,7 +112,7 @@ static void *slob_alloc(size_t size, gfp_t gfp, int align)
 			aligned = (slob_t *)ALIGN((unsigned long)cur, align);
 			delta = aligned - cur;
 		}
-		if (cur->units >= units + delta)
+		if (cur != &arena && cur->units >= units + delta)
 		{ /* room enough? */
 			if (delta)
 			{ /* need to fragment head to align? */
@@ -134,15 +135,13 @@ static void *slob_alloc(size_t size, gfp_t gfp, int align)
 			}
 
 			slobfree = prev;
+			slob_used += units * SLOB_UNIT;
 			spin_unlock_irqrestore(&slob_lock, flags);
 			return cur;
 		}
 		if (cur == slobfree)
 		{
 			spin_unlock_irqrestore(&slob_lock, flags);
-
-			if (size == PAGE_SIZE) /* trying to shrink arena? */
-				return 0;
 
 			cur = (slob_t *)__slob_get_free_page(gfp);
 			if (!cur)
@@ -157,7 +156,7 @@ static void *slob_alloc(size_t size, gfp_t gfp, int align)
 
 static void slob_free(void *block, int size)
 {
-	slob_t *cur, *b = (slob_t *)block;
+	slob_t *b = block;
 	unsigned long flags;
 
 	if (!block)
@@ -166,31 +165,48 @@ static void slob_free(void *block, int size)
 	if (size)
 		b->units = SLOB_UNITS(size);
 
-	/* Find reinsertion point */
 	spin_lock_irqsave(&slob_lock, flags);
-	for (cur = slobfree; !(b > cur && b < cur->next); cur = cur->next)
-		if (cur >= cur->next && (b > cur || b < cur->next))
-			break;
+	if (size != PAGE_SIZE)
+		slob_used -= b->units * SLOB_UNIT;
 
-	if (b + b->units == cur->next)
+	// 只合并同一物理页内的相邻块，整页空闲时才能归还页分配器。
+	slob_t *prev_prev = NULL, *prev = &arena, *next = arena.next;
+	uintptr_t page_base = ROUNDDOWN((uintptr_t)b, PAGE_SIZE);
+	while (next != &arena && (uintptr_t)next < (uintptr_t)b)
 	{
-		b->units += cur->next->units;
-		b->next = cur->next->next;
+		prev_prev = prev;
+		prev = next;
+		next = next->next;
+	}
+
+	if (b + b->units == next && ROUNDDOWN((uintptr_t)next, PAGE_SIZE) == page_base)
+	{
+		b->units += next->units;
+		b->next = next->next;
 	}
 	else
-		b->next = cur->next;
+		b->next = next;
 
-	if (cur + cur->units == b)
+	if (prev != &arena && prev + prev->units == b &&
+	    ROUNDDOWN((uintptr_t)prev, PAGE_SIZE) == page_base)
 	{
-		cur->units += b->units;
-		cur->next = b->next;
+		prev->units += b->units;
+		prev->next = b->next;
+		b = prev;
+		prev = prev_prev;
 	}
 	else
-		cur->next = b;
+		prev->next = b;
 
-	slobfree = cur;
-
+	slobfree = prev;
+	// 扩容时传入的新页要留给下一次分配，此时不能立即归还。
+	bool release_page = size != PAGE_SIZE && b->units == SLOB_UNITS(PAGE_SIZE);
+	if (release_page)
+		prev->next = b->next;
 	spin_unlock_irqrestore(&slob_lock, flags);
+
+	if (release_page)
+		__slob_free_pages(page_base, 0);
 }
 
 void slob_init(void)
@@ -208,7 +224,7 @@ kmalloc_init(void)
 size_t
 slob_allocated(void)
 {
-	return 0;
+	return slob_used;
 }
 
 size_t
