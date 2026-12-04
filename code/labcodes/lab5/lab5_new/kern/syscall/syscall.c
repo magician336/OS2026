@@ -101,6 +101,10 @@ sys_putc(uint64_t arg[])
 static int
 sys_pgdir(uint64_t arg[])
 {
+    if (current->mm == NULL)
+        return -E_INVAL;
+    cprintf("User mappings for pid %d (VA range -> PA, permissions):\n", current->pid);
+    print_pgdir();
     return 0;
 }
 

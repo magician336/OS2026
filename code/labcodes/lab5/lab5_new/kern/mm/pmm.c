@@ -223,6 +223,36 @@ void pmm_init(void)
     kmalloc_init();
 }
 
+// 目录项覆盖的地址范围每向下一层缩小 512 倍，叶项也可能是大页。
+static void print_user_mappings(const pte_t *table, uintptr_t va, uintptr_t span)
+{
+    for (size_t i = 0; i < NPTEENTRY && va < USERTOP; i++, va += span)
+    {
+        pte_t entry = table[i];
+        if (!(entry & PTE_V) || ((entry & PTE_W) && !(entry & PTE_R)))
+            continue;
+        uintptr_t pa = PTE_ADDR(entry);
+        if (PTE_TABLE(entry))
+        {
+            if (span > PGSIZE)
+                print_user_mappings(KADDR(pa), va, span / NPTEENTRY);
+        }
+        else if ((entry & PTE_U) && pa % span == 0)
+        {
+            cprintf("  [0x%08llx, 0x%08llx) -> 0x%08llx %c%c%c%s\n",
+                    va, va + span, pa, (entry & PTE_R) ? 'r' : '-',
+                    (entry & PTE_W) ? 'w' : '-', (entry & PTE_X) ? 'x' : '-',
+                    (entry & PTE_COW) ? " COW" : "");
+        }
+    }
+}
+
+void print_pgdir(void)
+{
+    uintptr_t root_pa = (read_csr(satp) & SATP64_PPN) << PGSHIFT;
+    print_user_mappings(KADDR(root_pa), 0, PDSIZE);
+}
+
 // get_pte - get pte and return the kernel virtual address of this pte for la
 //        - if the PT contians this pte didn't exist, alloc a page for PT
 // parameter:

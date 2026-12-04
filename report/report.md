@@ -113,6 +113,8 @@ static int sys_pgdir(uint64_t arg[]);                   // kern/syscall/syscall.
 
 `sys_fork` 取当前陷阱帧作为子进程的初始上下文。`sys_wait` 检查退出码缓冲区后转入 `do_wait`。课程评分中的 `Syscall` 内核检查验证了调用号分发和返回值；双 GDB 观测记录了用户进程第一次执行 `getpid` 时的寄存器变化。
 
+`sys_pgdir` 从当前 `satp` 指向的 Sv39 根页表开始，打印有效用户叶项的虚拟地址范围、物理起址和权限。用 `make build-pgdir`、`make qemu` 运行 PID 2，再用 GDB 从客体物理内存读取该进程的页表，逐项核对了全部 256 条映射。ELF 入口 `0x800020` 所在页 `[0x00800000, 0x00801000)` 映射到 `0x804a7000`，权限为 `r-x`。其余 255 页是可读写的栈页，栈底保护页 `0x7ff00000` 没有映射。
+
 ---
 
 ### 功能模块二：创建和加载第一个用户进程
@@ -238,6 +240,8 @@ RUN helper_sret: to=0 retpc=0x8000a4 SIE=1
 
 翻译时，`trans_ecall` 调用 `generate_exception` 生成触发异常的代码，`trans_sret` 为返回指令生成对 `helper_sret` 的调用。运行到用户的 `ecall` 后，`riscv_raise_exception` 报告异常 8，`riscv_cpu_do_interrupt` 把异常委派给 S 态，入口 PC 与客体的 `__alltraps` 地址吻合。返回时，`helper_sret` 根据 `SPP=0` 恢复 U 态，返回地址与客体最终停下的 PC 均为 `0x8000a4`。
 
+Lab2 和 Lab5 都由 TCG 把 RISC-V 指令翻译成宿主机可执行的代码。Lab2 跟踪 `sd ra,8(sp)` 执行时如何在软件 TLB 未命中后查询页表，Lab5 则跟踪 `ecall` 和 `sret` 对应的代码如何触发异常并恢复用户态。
+
 #### 复现方法
 
 1. 在宿主 GDB 中启动带 `-S -gdb tcp:127.0.0.1:1245` 的 QEMU。翻译断点设在 `trans_ecall`、`trans_sret`，用 `ctx->base.pc_next` 筛选客体地址。执行阶段断在 `riscv_raise_exception`、`cpu_helper.c:566` 和 `helper_sret`。
@@ -268,7 +272,7 @@ RUN helper_sret: to=0 retpc=0x8000a4 SIE=1
 
 **负责人：** 2411046-梁家瑞（成员 A）
 
-链接器先生成用户 ELF，再把 ELF 的字节和起止符号嵌入内核镜像。QEMU 将内核装入物理内存时，所有嵌入的程序也一同进入内存。默认构建中，`nm` 给出的 `_binary_obj___user_hello_out_start` 为 `0xffffffffc025e0b0`，映像大小为 `0x8778` 字节。调度到 `user_main` 时，`load_icode` 才按 ELF 程序头建立进程自己的用户映射，随后从 `0x800020` 开始执行。
+链接器先生成用户 ELF，再把 ELF 的字节和起止符号嵌入内核镜像。QEMU 将内核装入物理内存时，所有嵌入的程序也一同进入内存。本次默认构建中，`nm` 给出的 `_binary_obj___user_hello_out_start` 为 `0xffffffffc025e108`，映像大小为 `0x8790` 字节。调度到 `user_main` 时，`load_icode` 才按 ELF 程序头建立进程自己的用户映射，随后从 `0x800020` 开始执行。
 
 常用操作系统在 `exec` 时从文件系统选择可执行文件，建立文件映射，再按访问需求从页缓存或磁盘调页。Lab5 通过静态嵌入简化了文件读取路径，程序集合在构建时确定，整个集合占用内核镜像空间。
 
