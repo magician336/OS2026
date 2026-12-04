@@ -451,51 +451,62 @@ int do_wait(int pid, int *code_store)
     }
 }
 
+static void release_current_mm(void)
+{
+    struct mm_struct *mm = current->mm;
+    if (mm == NULL)
+        return;
+
+    // 先切回内核页表，调度器也不能再切回即将释放的页表。
+    bool intr_flag;
+    local_intr_save(intr_flag);
+    current->pgdir = boot_pgdir_pa;
+    lsatp(current->pgdir);
+    flush_tlb();
+    current->mm = NULL;
+    int remaining = mm_count_dec(mm);
+    local_intr_restore(intr_flag);
+    if (remaining == 0)
+    {
+        exit_mmap(mm);
+        put_pgdir(mm);
+        mm_destroy(mm);
+    }
+}
+
 static int
-load_icode(unsigned char *binary, size_t size)
+check_exec_elf(const unsigned char *binary, size_t size, struct elfhdr *elf)
 {
     enum { ELFCLASS64 = 2, ELFDATA2LSB = 1, ET_EXEC = 2, EM_RISCV = 243 };
-    struct elfhdr elf;
-    if (size < sizeof(elf))
+    if (size < sizeof(*elf))
     {
         return -E_INVAL_ELF;
     }
-    memcpy(&elf, binary, sizeof(elf));
-    if (elf.e_magic != ELF_MAGIC || elf.e_elf[0] != ELFCLASS64 ||
-        elf.e_elf[1] != ELFDATA2LSB || elf.e_type != ET_EXEC ||
-        elf.e_machine != EM_RISCV || elf.e_phentsize != sizeof(struct proghdr) ||
-        elf.e_phoff > size || elf.e_phnum > (size - elf.e_phoff) / sizeof(struct proghdr))
+    memcpy(elf, binary, sizeof(*elf));
+    if (elf->e_magic != ELF_MAGIC || elf->e_elf[0] != ELFCLASS64 ||
+        elf->e_elf[1] != ELFDATA2LSB || elf->e_type != ET_EXEC ||
+        elf->e_machine != EM_RISCV || elf->e_phentsize != sizeof(struct proghdr) ||
+        elf->e_phoff > size || elf->e_phnum > (size - elf->e_phoff) / sizeof(struct proghdr) ||
+        (elf->e_entry & 1))
     {
         return -E_INVAL_ELF;
     }
 
     const uintptr_t stack_bottom = USTACKTOP - USTACKSIZE;
-    struct mm_struct *mm = mm_create();
-    if (mm == NULL)
-    {
-        return -E_NO_MEM;
-    }
-    int ret = setup_pgdir(mm);
-    if (ret != 0)
-    {
-        goto free_mm;
-    }
-
     uintptr_t previous_end = USERBASE;
     bool executable_entry = 0;
-    for (size_t i = 0; i < elf.e_phnum; i++)
+    for (size_t i = 0; i < elf->e_phnum; i++)
     {
         struct proghdr ph;
-        memcpy(&ph, binary + elf.e_phoff + i * sizeof(ph), sizeof(ph));
+        memcpy(&ph, binary + elf->e_phoff + i * sizeof(ph), sizeof(ph));
         if (ph.p_type != ELF_PT_LOAD)
         {
             continue;
         }
-        ret = -E_INVAL_ELF;
         if (ph.p_filesz > ph.p_memsz || ph.p_offset > size ||
             ph.p_filesz > size - ph.p_offset)
         {
-            goto free_mappings;
+            return -E_INVAL_ELF;
         }
         if (ph.p_memsz == 0)
         {
@@ -504,12 +515,42 @@ load_icode(unsigned char *binary, size_t size)
 
         // 课程链接脚本按虚拟地址排列可装载段，各段占用独立的页。
         if (ph.p_va < previous_end || ph.p_va >= stack_bottom ||
-            ph.p_memsz > stack_bottom - ph.p_va)
+            ph.p_memsz > stack_bottom - ph.p_va ||
+            !(ph.p_flags & (ELF_PF_R | ELF_PF_W | ELF_PF_X)))
         {
-            goto free_mappings;
+            return -E_INVAL_ELF;
         }
         uintptr_t end = ph.p_va + ph.p_memsz;
         previous_end = ROUNDUP(end, PGSIZE);
+        if ((ph.p_flags & ELF_PF_X) && ph.p_va <= elf->e_entry && elf->e_entry < end)
+            executable_entry = 1;
+    }
+    return executable_entry ? 0 : -E_INVAL_ELF;
+}
+
+static int
+load_icode(unsigned char *binary, size_t size)
+{
+    struct elfhdr elf;
+    int ret = check_exec_elf(binary, size, &elf);
+    if (ret != 0)
+        return ret;
+
+    release_current_mm();
+    struct mm_struct *mm = mm_create();
+    if (mm == NULL)
+        return -E_NO_MEM;
+    if ((ret = setup_pgdir(mm)) != 0)
+        goto free_mm;
+
+    const uintptr_t stack_bottom = USTACKTOP - USTACKSIZE;
+    for (size_t i = 0; i < elf.e_phnum; i++)
+    {
+        struct proghdr ph;
+        memcpy(&ph, binary + elf.e_phoff + i * sizeof(ph), sizeof(ph));
+        if (ph.p_type != ELF_PT_LOAD || ph.p_memsz == 0)
+            continue;
+        uintptr_t end = ph.p_va + ph.p_memsz;
         uint32_t vm_flags = 0, perm = PTE_U;
         if (ph.p_flags & ELF_PF_R)
         {
@@ -525,11 +566,6 @@ load_icode(unsigned char *binary, size_t size)
         {
             vm_flags |= VM_EXEC;
             perm |= PTE_X;
-            executable_entry |= (ph.p_va <= elf.e_entry && elf.e_entry < end);
-        }
-        if (vm_flags == 0)
-        {
-            goto free_mappings;
         }
         if ((ret = mm_map(mm, ph.p_va, ph.p_memsz, vm_flags, NULL)) != 0)
         {
@@ -556,11 +592,6 @@ load_icode(unsigned char *binary, size_t size)
                        limit - start);
             }
         }
-    }
-    if (!executable_entry || (elf.e_entry & 1))
-    {
-        ret = -E_INVAL_ELF;
-        goto free_mappings;
     }
     if ((ret = mm_map(mm, stack_bottom, USTACKSIZE, VM_READ | VM_WRITE | VM_STACK, NULL)) != 0)
     {
@@ -603,14 +634,14 @@ free_mm:
 
 int do_execve(const char *name, size_t len, unsigned char *binary, size_t size)
 {
-    struct mm_struct *old_mm = current->mm;
+    bool from_user = current->mm != NULL;
     char new_name[PROC_NAME_LEN + 1] = {0};
     if (len > PROC_NAME_LEN)
     {
         len = PROC_NAME_LEN;
     }
-    if ((len != 0 && !user_mem_check(old_mm, (uintptr_t)name, len, 0)) ||
-        !user_mem_check(old_mm, (uintptr_t)binary, size, 0))
+    if ((len != 0 && !user_mem_check(current->mm, (uintptr_t)name, len, 0)) ||
+        !user_mem_check(current->mm, (uintptr_t)binary, size, 0))
     {
         return -E_INVAL;
     }
@@ -619,17 +650,24 @@ int do_execve(const char *name, size_t len, unsigned char *binary, size_t size)
         memcpy(new_name, name, len);
     }
 
-    // ELF 可能位于旧地址空间，装载成功后才能释放旧页表。
+    // 用户传入的 ELF 随旧页表失效，内核自带的 ELF 则可以直接读取。
+    unsigned char *image_copy = NULL;
+    if (from_user)
+    {
+        image_copy = kmalloc(size);
+        if (image_copy == NULL)
+            return -E_NO_MEM;
+        memcpy(image_copy, binary, size);
+        binary = image_copy;
+    }
     int ret = load_icode(binary, size);
+    kfree(image_copy);
     if (ret != 0)
     {
+        // 旧映像已释放时不能返回原用户 PC，由父进程回收并取得错误码。
+        if (from_user && current->mm == NULL)
+            do_exit(ret);
         return ret;
-    }
-    if (old_mm != NULL && mm_count_dec(old_mm) == 0)
-    {
-        exit_mmap(old_mm);
-        put_pgdir(old_mm);
-        mm_destroy(old_mm);
     }
     set_proc_name(current, new_name);
     return 0;
@@ -709,19 +747,7 @@ int do_exit(int error_code)
     {
         panic("initproc exit.\n");
     }
-    struct mm_struct *mm = current->mm;
-    if (mm != NULL)
-    {
-        lsatp(boot_pgdir_pa);
-        flush_tlb();
-        if (mm_count_dec(mm) == 0)
-        {
-            exit_mmap(mm);
-            put_pgdir(mm);
-            mm_destroy(mm);
-        }
-        current->mm = NULL;
-    }
+    release_current_mm();
     current->state = PROC_ZOMBIE;
     current->exit_code = error_code;
     bool intr_flag;
