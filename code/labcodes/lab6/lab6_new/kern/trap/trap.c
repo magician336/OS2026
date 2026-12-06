@@ -95,8 +95,8 @@ void print_regs(struct pushregs *gpr)
 
 extern struct mm_struct *check_mm_struct;
 
-//lab6 function1-2 YOUR CODE update interrupt_handler
-// [lab3/lab5 基线，待成员 A(2411046) 按 lab6 function1-2 更新 IRQ_S_TIMER 分支为调用 sched_class_proc_tick(current)]
+//lab6 function1-2 2411046 update interrupt_handler
+// [IRQ_S_TIMER 将时钟节拍交给当前调度类处理]
 static void interrupt_handler(struct trapframe *tf)
 {
     intptr_t cause = (tf->cause << 1) >> 1;
@@ -122,7 +122,7 @@ static void interrupt_handler(struct trapframe *tf)
         ticks++;
         if (current != NULL)
         {
-            current->need_resched = 1;
+            sched_class_proc_tick(current);
         }
         if (ticks % TICK_NUM == 0)
         {

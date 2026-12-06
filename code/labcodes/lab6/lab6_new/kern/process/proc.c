@@ -127,9 +127,9 @@ void cpu_idle(void)
     }
 }
 
-//lab6 function1-1 YOUR CODE update alloc_proc
-// [lab5 基线，待成员 A(2411046) 按 lab6 function1-1 显式初始化
-//  rq / run_link / time_slice / lab6_run_pool / lab6_stride / lab6_priority]
+//lab6 function1-1 2411046 update alloc_proc
+// [Lab6 调度字段显式初始化：rq / run_link / time_slice /
+//  lab6_run_pool / lab6_stride / lab6_priority]
 static struct proc_struct *
 alloc_proc(void)
 {
@@ -143,6 +143,12 @@ alloc_proc(void)
         proc->pgdir = boot_pgdir_pa;
         list_init(&proc->list_link);
         list_init(&proc->hash_link);
+        proc->rq = NULL;
+        list_init(&proc->run_link);
+        proc->time_slice = 0;
+        skew_heap_init(&proc->lab6_run_pool);
+        proc->lab6_stride = 0;
+        proc->lab6_priority = 1;
     }
     return proc;
 }

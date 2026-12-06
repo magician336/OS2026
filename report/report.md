@@ -48,7 +48,7 @@
 
 | 成员 | 环境与工具 | AI 编程工具 | 底层模型 | 备注 |
 |------|------------|------------|----------|------|
-| 2411046-梁家瑞（成员 A，最终统筹） | 【待填写】 | 【待填写】 | 【待填写】 | 负责功能模块一与最终集成验收 |
+| 2411046-梁家瑞（成员 A，最终统筹） | Windows 11 + WSL、RISC-V 64 交叉编译工具链、QEMU、Git | Codex | GPT-5 | AI 仅用于阅读代码、检查报告结构和润色 Markdown；负责功能模块一与最终集成统筹 |
 | 2412727-刘蔚霖（成员 B） | 【待填写】 | 【待填写】 | 【待填写】 | 负责功能模块二与 Challenge 1 |
 | 2411041-李培涛（成员 C） | Windows 11 + WSL、`riscv64-unknown-elf-gcc` (xPack 15.2.0)、`riscv64-unknown-elf-ld` (GNU ld 2.45)、QEMU 4.1.1 | Antigravity | Gemini 4 | 完成 `lab6` 分支与骨架初始化、前序基线迁移、功能模块三实现与隔离真机验证，以及 Challenge 2（选做）设计分析 |
 
@@ -60,11 +60,14 @@
 
 ### 3.1 本章节的逻辑主线
 
-【待最终统筹人成员 A（2411046-梁家瑞）在三模块集成后补全。参考主线：Lab 6 在 Lab 5 打通用户进程创建、系统调用与地址空间管理的基础上，进一步把 `kern/schedule/sched.c` 中的固定 FIFO 调度升级为“调度器框架（`sched_class` + `run_queue`）与具体调度算法（RR / Stride）解耦”的模块化架构，沿着“PCB 与时钟节拍接入调度框架（模块一） -> 基于双向链表的 Round-Robin 调度（模块二） -> 基于斜堆优先队列的 Stride 调度与优先级比例验证（模块三）”逐步展开。】
+Lab 6 在 Lab 5 打通用户进程创建、系统调用与地址空间管理的基础上，进一步把固定调度逻辑升级为“调度器框架（`sched_class` + `run_queue`）与具体调度算法（RR / Stride）解耦”的模块化架构，沿着“PCB 与时钟节拍接入调度框架（模块一）→ 双向链表实现 RR（模块二）→ 斜堆实现 Stride 并验证优先级比例（模块三）”逐步展开。成员 A 的模块提供共享接入点，成员 B/C 的算法只需实现统一接口即可被框架调用。
 
 ### 3.2 功能的逐步实现
 
-【待最终统筹人成员 A（2411046-梁家瑞）在三模块集成后补全：结合三个功能模块的依赖顺序，说明为何先补齐 PCB 调度字段与时钟中断 `sched_class_proc_tick` 驱动源，再实现默认 RR 调度验证基本时间片轮转，最后切换至 Stride 调度验证按优先级比例分配 CPU。】
+1. 先由模块一补齐 PCB 的调度字段与时钟中断 `sched_class_proc_tick` 驱动源，因为 RR 和 Stride 都依赖这些状态与节拍入口。
+2. 再实现 RR，验证运行队列和固定时间片轮转。
+3. 最后实现 Stride，使用优先级计算步长并验证 CPU 时间比例。
+4. 全部模块合入后再进行整机 `make qemu` 与 `make grade`；当前成员 B 的 RR 实现尚未合入，整机验收继续保留待完成状态。
 
 ---
 
@@ -121,15 +124,15 @@ static void interrupt_handler(struct trapframe *tf); // kern/trap/trap.c (//lab6
 
 #### 最终提示词
 
-【待成员 A（2411046-梁家瑞）完成后补充，并同步记录至 `prompt.md` 的 Prompt A 章节。】
+完整四段式提示词见 [`prompt.md`](./prompt.md) 的“Prompt A：调度器框架准备、代码更新与理解”章节；AI 使用范围仅为阅读代码、检查报告结构和润色 Markdown。
 
 #### 实现迭代过程
 
-【待成员 A（2411046-梁家瑞）完成后补充。】
+成员 A 完成 `alloc_proc` 和 `interrupt_handler` 后，执行静态差异检查并核对 `IRQ_S_TIMER -> sched_class_proc_tick -> proc_tick -> need_resched -> schedule` 调用链。若完整链接因 `default_sched_class` 未定义停止，原因是成员 B 的 RR 文件尚未合入，不属于成员 A 模块错误。
 
 #### 任务三：调度器框架理解分析
 
-【待成员 A（2411046-梁家瑞）完成后补充上述 6 项分析及调度流程图。】
+六项分析和调度流程图已写入本报告，并单独整理在 [`lab6-A.md`](./lab6-A.md)。核心结论是：`sched_class` 提供五个统一接口，`run_queue` 同时容纳 RR 链表和 Stride 斜堆，`schedule` 只调用接口而不依赖算法内部结构，`need_resched` 将抢占请求延迟到安全返回路径处理。
 
 ---
 
@@ -340,6 +343,8 @@ struct sched_class stride_sched_class;                                 // .name 
   - 集成真实模块一/二/三后的整机 `make qemu` 与 `make grade` 完整评分（RR 单元测试 + Stride 单元测试 + `priority` 端到端测试 + 基础启动检查，满分 60 分）及截图采集。
 
 ### 5.2 整机测试截图
+
+当前成员 A 的模块一已完成；成员 B 的 RR 模块仍未合入，因此以下整机测试暂不宣称通过。待成员 B 完成并合入后，由成员 A 统一运行 `make qemu`、`make grade`，补充 RR、Stride、`priority` 和基础启动测试结果。
 
 【待最终统筹人成员 A（2411046-梁家瑞）在整机验收通过后，将实测截图存入 `report/images/` 并在此处以相对路径 `./images/...` 引用。】
 

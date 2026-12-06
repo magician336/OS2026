@@ -6,7 +6,29 @@
 
 ## Prompt A：功能模块一（调度器框架准备、代码更新与理解）与最终集成（2411046-梁家瑞）
 
-【待成员 A（2411046-梁家瑞）完成模块一（`alloc_proc`、`interrupt_handler`、调度框架理解）与最终集成验收后，在此处记录完整提示词与迭代过程。】
+### Prompt A-1：调度器框架代码阅读与报告结构润色
+
+[PROMPT]
+任务：阅读 Lab6 工程和成员 A 负责的实验要求，按照实验报告模板检查并润色成员 A 报告的结构。报告覆盖 `alloc_proc`、`interrupt_handler`、调度器框架六项分析、实现迭代和验证边界。
+操作要求：只检查代码理解和报告结构，不生成或修改实验代码；不改变本人提供的事实，不把待完成的成员 B RR 测试写成已通过。
+输出要求：保持 Markdown 报告结构，补齐目的、环境、整体逻辑、模块实现、spec、测试边界、知识点和 AI 使用说明。
+
+[RELY]
+依赖实际工程中的 `proc_struct`、`run_queue`、`sched_class`、`sched_init`、`wakeup_proc`、`schedule`、`interrupt_handler`、`tools/test_lab6.c` 和本人执行的构建记录；信息不足处保留待验证说明。
+
+[GUARANTEE]
+必须保留并组织 `alloc_proc`、`interrupt_handler`、`struct sched_class`、`struct run_queue`、`sched_init`、`wakeup_proc`、`schedule`、`need_resched`、调度流程和算法切换章节。
+
+[SPECIFICATION]
+**Pre-Condition**：输入为本人完成的代码说明、真实工程接口和真实测试记录。
+**Post-Condition**：报告结构完整，代码职责和调度流程准确，未虚构 RR、QEMU 或 grade 结果。
+**Case 1**：缺少动态测试结果时明确标注“等待成员 B 合入后验证”。
+**Case 2**：发现代码或字段说明与工程不一致时以工程真实定义为准并保留问题说明。
+**Requirements**：AI 使用范围只能体现为阅读代码、检查报告结构和润色 Markdown 表达。
+
+### 成员 A 实现与验证记录
+
+成员 A 根据真实工程接口完成两个标注区的代码：初始化运行队列相关字段，并把时钟中断转交 `sched_class_proc_tick`。`git diff --check` 和源码静态核对应在本地完成；成员 B 的 `default_sched.c` 仍为骨架，因此不记录 RR 或整机 grade 已通过。
 
 ---
 
