@@ -44,6 +44,9 @@ struct run_queue
     int max_time_slice;
     // For lab6 only
     skew_heap_entry_t *lab6_run_pool;
+    bool stride_list;           // Stride 对照实验通过链表扫描选人
+    unsigned __int128 min_vruntime;      // CFS 新进程或唤醒进程的入队下界
+    uint64_t queued_weight;     // 仅统计堆中等待的任务，不含正在运行的进程
 };
 
 void sched_init(void);

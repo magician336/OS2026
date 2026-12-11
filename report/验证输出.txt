@@ -1,0 +1,149 @@
+=== make LAB6_SCHED=rr grade ===
+lab6 injection complete
+priority:                (s)
+  -check result:                               -RR Scheduler:                             OK
+  -Stride Scheduler:                         OK
+OK
+  -check output:                             OK
+Total Score: 60/60
+
+=== make LAB6_SCHED=stride grade ===
+lab6 injection complete
+priority:                (s)
+  -check result:                               -RR Scheduler:                             OK
+  -Stride Scheduler:                         OK
+OK
+  -check output:                             OK
+Total Score: 60/60
+
+=== rr ===
+sched class: RR_scheduler
+kernel_execve: pid = 2, name = "priority".
+child pid 7, acc 984000, time 2010
+child pid 3, acc 996000, time 2010
+child pid 4, acc 1004000, time 2010
+child pid 5, acc 1024000, time 2020
+child pid 6, acc 1016000, time 2020
+sched result: 1 1 1 1 1
+all user-mode processes have quit.
+init check memory pass.
+
+=== stride ===
+sched class: stride_scheduler
+kernel_execve: pid = 2, name = "priority".
+child pid 3, acc 436000, time 2010
+child pid 7, acc 1416000, time 2010
+child pid 6, acc 1204000, time 2020
+child pid 5, acc 956000, time 2020
+child pid 4, acc 716000, time 2020
+sched result: 1 2 2 3 3
+all user-mode processes have quit.
+init check memory pass.
+
+=== cfs ===
+sched class: CFS_scheduler
+kernel_execve: pid = 2, name = "priority".
+child pid 4, acc 592000, time 2010
+child pid 3, acc 292000, time 2010
+child pid 7, acc 1512000, time 2010
+child pid 6, acc 1208000, time 2020
+child pid 5, acc 920000, time 2020
+sched result: 1 2 3 4 5
+all user-mode processes have quit.
+init check memory pass.
+
+=== stride-list ===
+sched class: stride_list_scheduler
+kernel_execve: pid = 2, name = "priority".
+child pid 3, acc 408000, time 2010
+child pid 7, acc 1448000, time 2010
+child pid 6, acc 1216000, time 2010
+child pid 5, acc 952000, time 2020
+child pid 4, acc 716000, time 2020
+sched result: 1 2 2 3 4
+all user-mode processes have quit.
+init check memory pass.
+
+=== fifo ===
+sched class: FIFO_scheduler
+kernel_execve: pid = 2, name = "priority".
+child pid 3, acc 4684000, time 2010
+child pid 4, acc 4000, time 2010
+child pid 5, acc 4000, time 2020
+child pid 6, acc 4000, time 2020
+child pid 7, acc 4000, time 2030
+sched result: 1 0 0 0 0
+all user-mode processes have quit.
+init check memory pass.
+
+=== sjf ===
+sched class: SJF_scheduler
+kernel_execve: pid = 2, name = "priority".
+child pid 3, acc 4320000, time 2010
+child pid 4, acc 4000, time 2010
+child pid 5, acc 4000, time 2020
+child pid 6, acc 4000, time 2020
+child pid 7, acc 4000, time 2030
+sched result: 1 0 0 0 0
+all user-mode processes have quit.
+init check memory pass.
+
+=== priority ===
+sched class: priority_scheduler
+kernel_execve: pid = 2, name = "priority".
+child pid 3, acc 4512000, time 2010
+child pid 4, acc 4000, time 2010
+child pid 5, acc 4000, time 2020
+child pid 6, acc 4000, time 2020
+child pid 7, acc 4000, time 2030
+sched result: 1 0 0 0 0
+all user-mode processes have quit.
+init check memory pass.
+
+=== prio-rr ===
+sched class: priority_RR_scheduler
+kernel_execve: pid = 2, name = "priority".
+child pid 4, acc 4668000, time 2010
+child pid 5, acc 4000, time 2010
+child pid 6, acc 4000, time 2020
+child pid 7, acc 4000, time 2020
+child pid 3, acc 120000, time 2030
+sched result: 1 39 0 0 0
+all user-mode processes have quit.
+init check memory pass.
+
+=== make sched-benchmark ===
+[RR boundaries] PASS
+[Weighted ticks] stride_scheduler  100 200 500 / 800  PASS
+[Weighted ticks] stride_list_scheduler  100 200 500 / 800  PASS
+[Weighted ticks] CFS_scheduler  100 200 500 / 800  PASS
+[CFS admission, wakeup and reweight] PASS
+Workload Policy Trace (one char/tick) Mean turnaround / waiting / response
+batch RR_scheduler AAAAABBCAAAAAAA  10.00 / 5.00 / 4.00
+staggered RR_scheduler AAAAABBCAAAAA  8.67 / 4.33 / 3.33
+wrong-hints RR_scheduler AABBBBBCDBBBB  8.00 / 4.75 / 4.25
+batch FIFO_scheduler AAAAAAAAAAAABBC  13.67 / 8.67 / 8.67
+staggered FIFO_scheduler AAAAAAAAAABBC  11.00 / 6.67 / 6.67
+wrong-hints FIFO_scheduler AABBBBBBBBBCD  9.50 / 6.25 / 6.25
+batch SJF_scheduler CBBAAAAAAAAAAAA  6.33 / 1.33 / 1.33
+staggered SJF_scheduler AAAAAAAAAACBB  10.67 / 6.33 / 6.33
+wrong-hints SJF_scheduler BBBBBBBBBCDAA  10.75 / 7.50 / 7.50
+batch priority_scheduler BBCAAAAAAAAAAAA  6.67 / 1.67 / 1.67
+staggered priority_scheduler AAAAAAAAAABBC  11.00 / 6.67 / 6.67
+wrong-hints priority_scheduler BBBBBBBBBDCAA  10.75 / 7.50 / 7.50
+batch priority_RR_scheduler BBCAAAAAAAAAAAA  6.67 / 1.67 / 1.67
+staggered priority_RR_scheduler AABBCAAAAAAAA  6.67 / 2.33 / 1.33
+wrong-hints priority_RR_scheduler BBBBBDBBBBCAA  10.00 / 6.75 / 6.50
+[Scheduling benchmark] PASS
+
+=== tools/time_priority.py (serial interval, host milliseconds) ===
+policy trial elapsed_ms
+rr 1 2430.0
+stride-list 1 2505.3
+stride 1 2500.7
+stride-list 2 2467.7
+stride 2 2467.8
+rr 2 2491.1
+stride 3 2493.9
+rr 3 2424.0
+stride-list 3 2467.6

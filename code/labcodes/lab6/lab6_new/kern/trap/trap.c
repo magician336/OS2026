@@ -22,10 +22,7 @@
 static void print_ticks()
 {
     cprintf("%d ticks\n", TICK_NUM);
-#ifdef DEBUG_GRADE
-    cprintf("End of Test.\n");
-    panic("EOT: kernel seems ok.");
-#endif
+    // Lab6 的 priority 用户程序跨越多个打印周期，时钟必须继续运行。
 }
 
 /* idt_init - initialize IDT to each of the entry points in kern/trap/vectors.S */
@@ -293,6 +290,7 @@ void trap(struct trapframe *tf)
             {
                 do_exit(-E_KILLED);
             }
+            // 当前陷阱来自用户态，到此处才兑现 tick 或 yield 发出的调度请求。
             if (current->need_resched)
             {
                 schedule();

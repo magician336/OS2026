@@ -158,7 +158,35 @@ KSRCDIR		+= kern/init \
 
 KCFLAGS		+= $(addprefix -I,$(KINCLUDE))
 
-$(call add_files_cc,$(call listf_cc,$(KSRCDIR)),kernel,$(KCFLAGS))
+# Only sched.c selects a policy. All classes remain available to kernel tests.
+LAB6_CLASS_rr := default_sched_class
+LAB6_CLASS_fifo := fifo_sched_class
+LAB6_CLASS_sjf := sjf_sched_class
+LAB6_CLASS_priority := priority_sched_class
+LAB6_CLASS_prio-rr := priority_rr_sched_class
+LAB6_CLASS_stride := stride_sched_class
+LAB6_CLASS_stride-list := stride_list_sched_class
+LAB6_CLASS_cfs := cfs_sched_class
+LAB6_ACTIVE_CLASS := $(LAB6_CLASS_$(or $(LAB6_SCHED),rr))
+ifeq ($(LAB6_ACTIVE_CLASS),)
+$(error Unknown LAB6_SCHED; use rr, fifo, sjf, priority, prio-rr, stride, stride-list or cfs)
+endif
+KCFLAGS += -DLAB6_ACTIVE_CLASS=$(LAB6_ACTIVE_CLASS)
+
+ifeq ($(LAB6_SCHED_BENCHMARK),1)
+KCFLAGS		+= -DLAB6_SCHED_BENCHMARK
+BENCHMARK_SRC	:= tools/sched_benchmark.c
+endif
+
+$(call add_files_cc,$(call listf_cc,$(KSRCDIR)) $(BENCHMARK_SRC),kernel,$(KCFLAGS))
+
+# Rebuild the scheduler when the selected class or benchmark mode changes.
+SCHED_CONFIG := $(OBJDIR)/.sched-$(or $(LAB6_SCHED),rr)-$(if $(BENCHMARK_SRC),bench,kernel)
+$(SCHED_CONFIG): | $(OBJDIR)/
+	$(V)$(RM) $(OBJDIR)/.sched-*
+	$(V)touch $@
+
+$(call objfile,kern/schedule/sched.c): $(SCHED_CONFIG)
 
 KOBJS	= $(call read_packet,kernel libs)
 
@@ -195,6 +223,7 @@ $(call finish_all)
 IGNORE_ALLDEPS	= clean \
 				  dist-clean \
 				  grade \
+				  sched-benchmark \
 				  touch \
 				  print-.+ \
 				  run-.+ \
@@ -210,6 +239,10 @@ endif
 TARGETS: $(TARGETS)
 
 .DEFAULT_GOAL := TARGETS
+
+.PHONY: sched-benchmark
+sched-benchmark:
+	$(V)$(MAKE) LAB6_SCHED_BENCHMARK=1 qemu
 
 QEMUOPTS = -hda $(UCOREIMG) -drive file=$(SWAPIMG),media=disk,cache=writeback
 

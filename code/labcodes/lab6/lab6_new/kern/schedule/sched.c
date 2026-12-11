@@ -6,6 +6,11 @@
 #include <assert.h>
 #include <default_sched.h>
 
+#ifdef LAB6_SCHED_BENCHMARK
+#include <sbi.h>
+void sched_benchmark(void);
+#endif
+
 // the list of timer
 static list_entry_t timer_list;
 
@@ -52,13 +57,19 @@ void sched_init(void)
 {
     list_init(&timer_list);
 
-    sched_class = &default_sched_class;
-
+#ifndef LAB6_ACTIVE_CLASS
+#define LAB6_ACTIVE_CLASS default_sched_class
+#endif
+    sched_class = &LAB6_ACTIVE_CLASS;
     rq = &__rq;
     rq->max_time_slice = MAX_TIME_SLICE;
     sched_class->init(rq);
 
     cprintf("sched class: %s\n", sched_class->name);
+#ifdef LAB6_SCHED_BENCHMARK
+    sched_benchmark();
+    sbi_shutdown();
+#endif
 }
 
 void wakeup_proc(struct proc_struct *proc)
@@ -97,6 +108,7 @@ void schedule(void)
         {
             sched_class_enqueue(current);
         }
+        // 被选中的进程即将成为 current，先把它从等待队列中摘下。
         if ((next = sched_class_pick_next()) != NULL)
         {
             sched_class_dequeue(next);
