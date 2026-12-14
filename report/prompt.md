@@ -1,158 +1,63 @@
-# Lab 6 Prompt 记录
+# Lab 7 Prompt 记录
 
-本文件汇总 Lab 6 实际使用的全部提示词及其迭代过程。各成员完成本人负责模块后，请将完整的四段式 `[PROMPT]` / `[RELY]` / `[GUARANTEE]` / `[SPECIFICATION]` 提示词、事实来源及迭代中遇到的问题追加到对应章节；由本次最终统筹人**成员 A（2411046-梁家瑞）**在合入后统一汇总核对。不得只保留最后一次提示词，不得写入 API Key、密码或其他凭据。
-
----
-
-## Prompt A：功能模块一（调度器框架准备、代码更新与理解）与最终集成（2411046-梁家瑞）
-
-### Prompt A-1：调度器框架代码阅读与报告结构润色
-
-[PROMPT]
-任务：阅读 Lab6 工程和成员 A 负责的实验要求，按照实验报告模板检查并润色成员 A 报告的结构。报告覆盖 `alloc_proc`、`interrupt_handler`、调度器框架六项分析、实现迭代和验证边界。
-操作要求：只检查代码理解和报告结构，不生成或修改实验代码；不改变本人提供的事实，不把待完成的成员 B RR 测试写成已通过。
-输出要求：保持 Markdown 报告结构，补齐目的、环境、整体逻辑、模块实现、spec、测试边界、知识点和 AI 使用说明。
-
-[RELY]
-依赖实际工程中的 `proc_struct`、`run_queue`、`sched_class`、`sched_init`、`wakeup_proc`、`schedule`、`interrupt_handler`、`tools/test_lab6.c` 和本人执行的构建记录；信息不足处保留待验证说明。
-
-[GUARANTEE]
-必须保留并组织 `alloc_proc`、`interrupt_handler`、`struct sched_class`、`struct run_queue`、`sched_init`、`wakeup_proc`、`schedule`、`need_resched`、调度流程和算法切换章节。
-
-[SPECIFICATION]
-**Pre-Condition**：输入为本人完成的代码说明、真实工程接口和真实测试记录。
-**Post-Condition**：报告结构完整，代码职责和调度流程准确，未虚构 RR、QEMU 或 grade 结果。
-**Case 1**：缺少动态测试结果时明确标注“等待成员 B 合入后验证”。
-**Case 2**：发现代码或字段说明与工程不一致时以工程真实定义为准并保留问题说明。
-**Requirements**：AI 使用范围只能体现为阅读代码、检查报告结构和润色 Markdown 表达。
-
-### 成员 A 实现与验证记录
-
-成员 A 根据真实工程接口完成两个标注区的代码：初始化运行队列相关字段，并把时钟中断转交 `sched_class_proc_tick`。`git diff --check` 和源码静态核对应在本地完成；成员 B 的 `default_sched.c` 仍为骨架，因此不记录 RR 或整机 grade 已通过。
+本文件汇总 Lab 7 实际使用的全部提示词及其迭代过程。各成员完成本人负责模块后，请将完整的四段式 `[PROMPT]` / `[RELY]` / `[GUARANTEE]` / `[SPECIFICATION]` 提示词、事实来源及迭代中遇到的问题追加到对应章节；由本次最终统筹人**成员 C（2411041-李培涛）**在合入后统一汇总核对。不得只保留最后一次提示词，不得写入 API Key、密码或其他凭据。
 
 ---
 
-## Prompt B：功能模块二（Round Robin 调度算法）与 Challenge 1（2412727-刘蔚霖）
+## 前置工作：骨架初始化、实验 2 至 6 代码迁移与分工（2411041-李培涛）
 
-【待成员 B（2412727-刘蔚霖）完成模块二（`default_sched.c`）及 Challenge 1 后，在此处记录完整提示词与迭代过程。】
+本节的提示词由成员 C 使用 ZCode（底层模型 GLM-5.4）执行，执行日期是 2026-12-14。成员 C 输入的提示词只有下面这一条，这里照录原文，没有改写成四段式。
 
----
-
-## Prompt C：功能模块三（Stride Scheduling 调度算法）与 Challenge 2（2411041-李培涛）
-
-### Prompt C-1：Stride Scheduling 调度算法（功能模块三）
+### Prompt C-0：骨架初始化、代码迁移与分工
 
 ~~~text
-[PROMPT]
-任务：
-在 `code/labcodes/lab6/lab6_new/kern/schedule/default_sched_stride.c` 的 `//lab6 function3 YOUR CODE` 标注区实现完整的 Stride Scheduling 调度算法模块，并通过 `stride_sched_class` 接入 uCore 统一调度器框架。
-
-操作要求：
-- 直接修改 `code/labcodes/lab6/lab6_new/kern/schedule/default_sched_stride.c`，并将注释标记 `//lab6 function3 YOUR CODE` 替换为 `//lab6 function3 2411041`；
-- 保留文件顶部既有 `#include` 指令，严格遵守工程既有 C 代码风格；
-- 不修改成员 A 负责的 `kern/process/proc.c`、`kern/trap/trap.c`，不修改成员 B 负责的 `kern/schedule/default_sched.c`，也不修改共享框架文件 `kern/schedule/sched.c` 与头文件 `kern/schedule/sched.h`、`kern/schedule/default_sched.h`。
-
-输出要求：
-- 严格依据当前工程的真实结构体定义、斜堆接口和评分测试断言完成实现；
-- 完成后在 `code/labcodes/lab6/lab6_new` 验证 `default_sched_stride.c` 零错误零警告编译通过，并在不污染仓库的隔离临时副本上通过 QEMU 4.1.1 完成单元测试、溢出/零优先级边界测试与 `user/priority.c` 端到端验证。
-
-[RELY]
-1. `kern/schedule/sched.h` 调度框架定义：
-   - `#define MAX_TIME_SLICE 5`
-   - `struct sched_class { const char *name; void (*init)(struct run_queue *rq); void (*enqueue)(struct run_queue *rq, struct proc_struct *proc); void (*dequeue)(struct run_queue *rq, struct proc_struct *proc); struct proc_struct *(*pick_next)(struct run_queue *rq); void (*proc_tick)(struct run_queue *rq, struct proc_struct *proc); };`
-   - `struct run_queue { list_entry_t run_list; unsigned int proc_num; int max_time_slice; skew_heap_entry_t *lab6_run_pool; };`
-2. `kern/schedule/default_sched.h` 对外声明：
-   - `extern struct sched_class stride_sched_class;`
-3. `kern/process/proc.h` 中与调度相关的进程控制块字段：
-   - `volatile bool need_resched;`
-   - `struct run_queue *rq;`
-   - `list_entry_t run_link;`
-   - `int time_slice;`
-   - `skew_heap_entry_t lab6_run_pool;`
-   - `uint32_t lab6_stride;`
-   - `uint32_t lab6_priority;`
-   - 节点转进程宏：`le2proc(le, member)`（即 `to_struct((le), struct proc_struct, member)`）
-4. `libs/skew_heap.h` 斜堆优先队列接口与比较约定：
-   - `typedef int (*compare_f)(void *a, void *b);`
-   - `void skew_heap_init(skew_heap_entry_t *a);`
-   - `skew_heap_entry_t *skew_heap_insert(skew_heap_entry_t *a, skew_heap_entry_t *b, compare_f comp);`
-   - `skew_heap_entry_t *skew_heap_remove(skew_heap_entry_t *a, skew_heap_entry_t *b, compare_f comp);`
-   - `skew_heap_merge` 使用 `if (comp(a, b) == -1)` 判定 `a` 小于 `b` 并置于堆顶。
-5. `kern/schedule/sched.c` 调用顺序：
-   - `schedule()` 先对可运行的 `current` 调用 `enqueue`，再调用 `next = pick_next()`，非空时紧接着调用 `dequeue(next)`；
-   - `sched_class_proc_tick(proc)` 对 `proc == idleproc` 直接置 `proc->need_resched = 1`，否则调用 `sched_class->proc_tick(rq, proc)`。
-6. `tools/test_lab6.c` 中 `test_lab6_stride_scheduler()` 的真实断言：
-   - `strcmp(stride_sched_class.name, "stride_scheduler") == 0` 且 5 个回调指针非空；
-   - 对 `memset` 清零后的 `test_rq` 调用 `init(&test_rq)` 后，`proc_num == 0` 且 `lab6_run_pool == NULL`；
-   - 依次入队 `pid=101 (priority=1, stride=0)` 和 `pid=102 (priority=2, stride=100)` 后 `proc_num == 2`；
-   - `pick_next(&test_rq)` 返回 `pid=101` 且 `mock_proc1.lab6_stride > 0`；
-   - `time_slice=1, need_resched=0` 时调用 `proc_tick` 后 `time_slice == 0 && need_resched == 1`；
-   - 依次 `dequeue` 两个进程后 `proc_num == 0 && lab6_run_pool == NULL`。
-
-[GUARANTEE]
-必须实现以下静态函数与全局调度类实例（位于 `kern/schedule/default_sched_stride.c`）：
-- `static int proc_stride_comp_f(void *a, void *b);`
-- `static void stride_init(struct run_queue *rq);`
-- `static void stride_enqueue(struct run_queue *rq, struct proc_struct *proc);`
-- `static void stride_dequeue(struct run_queue *rq, struct proc_struct *proc);`
-- `static struct proc_struct *stride_pick_next(struct run_queue *rq);`
-- `static void stride_proc_tick(struct run_queue *rq, struct proc_struct *proc);`
-- `struct sched_class stride_sched_class;`
-
-允许添加：模块私有宏（如 `USE_SKEW_HEAP`、`BIG_STRIDE`）；不得改动任何公开函数签名或跨文件接口。
-
-[SPECIFICATION]
-## 宏与比较语义（BIG_STRIDE 与 proc_stride_comp_f）
-Pre-Condition:
-- `a`、`b` 分别指向有效 `struct proc_struct` 的 `lab6_run_pool` 成员；队列内任意两进程的真实 stride 差值不超过 `BIG_STRIDE`。
-Post-Condition:
-- 定义 `BIG_STRIDE` 为 `0x7FFFFFFFU`（32 位有符号整数最大值），保证任意两进程 stride 差值落入 `int32_t` 表示范围；
-- 计算 `int32_t c = (int32_t)(p->lab6_stride - q->lab6_stride)`；
-- `c > 0` 返回 `1`，`c == 0` 返回 `0`，`c < 0` 返回 `-1`，在 `uint32_t` 发生无符号回绕溢出时仍给出正确的先后序。
-
-## stride_init
-Pre-Condition:
-- `rq != NULL`。
-Post-Condition:
-- 初始化 `rq->run_list` 为空链表，`rq->lab6_run_pool = NULL`，`rq->proc_num = 0`，并显式设置 `rq->max_time_slice = MAX_TIME_SLICE`。
-
-## stride_enqueue
-Pre-Condition:
-- `rq != NULL`、`proc != NULL`，且 `proc->rq == NULL`（使用 `assert` 校验，防止重复入队）。
-Post-Condition:
-- 通过 `skew_heap_insert(rq->lab6_run_pool, &(proc->lab6_run_pool), proc_stride_comp_f)` 将进程插入斜堆；
-- 若 `proc->time_slice <= 0 || proc->time_slice > rq->max_time_slice`，将 `proc->time_slice` 重置为 `rq->max_time_slice`；
-- 设置 `proc->rq = rq` 并递增 `rq->proc_num`。
-
-## stride_dequeue
-Pre-Condition:
-- `rq != NULL`、`proc != NULL`，且 `proc->rq == rq && rq->proc_num > 0`（使用 `assert` 校验）。
-Post-Condition:
-- 通过 `skew_heap_remove(rq->lab6_run_pool, &(proc->lab6_run_pool), proc_stride_comp_f)` 移除进程节点；
-- 调用 `skew_heap_init(&(proc->lab6_run_pool))` 复位节点指针，将 `proc->rq = NULL` 并递减 `rq->proc_num`。
-
-## stride_pick_next
-Pre-Condition:
-- `rq != NULL`。
-Post-Condition:
-- Case 1（空队列 `rq->lab6_run_pool == NULL`）：返回 `NULL`；
-- Case 2（非空队列）：取出堆顶进程 `p = le2proc(rq->lab6_run_pool, lab6_run_pool)`；
-  - 若 `p->lab6_priority == 0`，取步长 `pass = BIG_STRIDE`（防止除零）；
-  - 否则取 `pass = BIG_STRIDE / p->lab6_priority`，若 `pass == 0` 则钳制为 `1`；
-  - 执行 `p->lab6_stride += pass` 并返回 `p`。
-
-## stride_proc_tick
-Pre-Condition:
-- `proc != NULL`。
-Post-Condition:
-- 若 `proc->time_slice > 0`，将其减 1；
-- 若更新后 `proc->time_slice <= 0`，置位 `proc->need_resched = 1`。
-
-## stride_sched_class
-Post-Condition:
-- `.name = "stride_scheduler"`，各成员指针依次绑定 `stride_init`、`stride_enqueue`、`stride_dequeue`、`stride_pick_next`、`stride_proc_tick`。
+现在创建lab7分支，给lab7分工并做好框架代码
 ~~~
 
-- **事实来源**：全部结构体字段、宏、函数签名与断言均核对自 `code/labcodes/lab6/lab6_new` 下的 `kern/schedule/sched.h`、`kern/schedule/default_sched.h`、`kern/schedule/sched.c`、`kern/schedule/default_sched_stride.c`、`kern/process/proc.h`、`libs/skew_heap.h` 与 `tools/test_lab6.c`。
-- **待补信息**：三模块合入后的整机 `make grade`（含 RR 与 Stride 双测试及 `priority` 评分）待成员 A（最终统筹）集成验收后补充实测结果与截图。
-- **验证映射**：已在 `code/labcodes/lab6/lab6_new` 验证 `default_sched_stride.c` 编译零警告通过，并在隔离临时副本上通过 QEMU 4.1.1 实测 `test_lab6_stride_scheduler()`、`lab6_priority == 0` 防除零、`uint32_t` 溢出回绕、80 轮 `1:2:5` 确定性调度（`10:20:50`）与 `user/priority.c` 端到端运行（`init check memory pass.`）。
+**执行过程中的四次选择：**
+
+AI 工具读完代码仓库、实验手册和 `lab7` 框架之后，认为有四件事无法从代码或往次实验的做法确定，向成员 C 逐项提问。成员 C 的选择如下，后面的做法由这四次选择决定：
+
+| 问题 | 成员 C 的选择 |
+|------|------|
+| Lab 7 的最终统筹由谁担任 | 成员 C 李培涛 |
+| `lab5` 分支后来推送的三项更新（写时复制、用户页表查看、执行 `exec` 前先释放旧进程映像）要不要合入 Lab 7 | 只用 `lab6` 分支的最终代码 |
+| `lab7` 分支上的 `report/` 目录怎么处理 | 整理成 Lab 7 的交付目录，Lab 6 的报告材料从 `lab7` 分支移除 |
+| 骨架、分工和报告骨架做完之后要不要提交 | 在本地提交，不推送 |
+
+**AI 工具实际执行的内容：**
+
+1. 把本地 `lab6` 分支快进到远程的最新提交，并从这个提交创建 `lab7` 分支。
+2. 把 `lab7_new` 框架导入 `code/labcodes/lab7/lab7_new`。
+3. 以 `lab6` 原始框架为共同祖先，对本组和 Lab 7 框架都改过的文件逐个做三方合并，再逐个文件审查合并结果。`kern/mm/pmm.c` 的 `exit_range()` 不在任何标注位置，但本组在 Lab 5 修复过它；三方合并把这处修复保留了下来，如果只把实现填进标注处，这处修复会丢失。
+4. 做四处适配（链接脚本参数、`init.c` 的头文件、时钟中断分支、`alloc_proc()` 中 Lab 6 专属的一个字段），具体见 `report.md` 的“前置工作”一节。
+5. 在与交付目录内容相同的隔离副本中做编译检查、启动验证和评分构建下的观察，把命令和结果写入 `report.md`。
+6. 起草 `report.md`、本文件和分工文档。
+
+**验证中出现的一次返工：**
+
+AI 工具第一次在隔离副本里给两个练习位置加临时占位函数时，把三个哲学家函数的占位写在了 `kern/sync/check_sync.c` 的文件末尾，参数类型照实验手册写成了 `i32_t`，编译失败，编译器在第 199 到 201 行报告 `unknown type name 'i32_t'`。原因有两个。第一，本工程的 `libs/defs.h` 只定义了 `int32_t`，没有 `i32_t` 这个类型名。第二，`philosopher_using_condvar()` 在第 151 行就调用了 `phi_take_forks_condvar()` 和 `phi_put_forks_condvar()`，而 `static` 函数必须先定义后使用，占位函数放在文件末尾就太晚了，所以第 151 行和第 155 行的“没有声明”错误也没有消失。把占位函数改到第 139 行的 `//lab7 function2 YOUR CODE` 标注处，参数类型改成 `int32_t`，之后编译通过。这两点对功能模块二同样适用，已经写入 `report.md` 的模块交接契约。
+
+**一处被实测更正的判断：**
+
+AI 工具最初从 `lab7` 原始框架的 `kern/trap/trap.c` 读到，`print_ticks()` 在评分构建（定义 `DEBUG_GRADE`）时会调用 `panic`，据此在方案里写了“评分构建下时钟中断会直接停机，需要调整时钟中断分支的写法”。迁移完成之后实测评分构建，内核并没有停机，而是运行完 `priority` 用户程序后进入内核监视器。原因是 Lab 6 的最终代码已经去掉了 `print_ticks()` 里调用 `panic` 的那一段，三方合并把这处改动带进了 Lab 7。方案里的这条判断对迁移后的代码不成立，`report.md` 中按实测结果书写。
+
+---
+
+## Prompt A：功能模块一（条件变量）与 Challenge 2（2411046-梁家瑞）
+
+【待成员 A 完成功能模块一（`kern/sync/monitor.c` 的 `cond_wait()`、`cond_signal()`）及 Challenge 2 后，在此处记录完整的提示词与迭代过程。】
+
+---
+
+## Prompt B：功能模块二（基于管程的哲学家就餐）与 Challenge 1（2412727-刘蔚霖）
+
+【待成员 B 完成功能模块二（`kern/sync/check_sync.c` 的三个哲学家函数）及 Challenge 1 后，在此处记录完整的提示词与迭代过程。】
+
+---
+
+## Prompt C：功能模块三（内核同步基础设施理解题）（2411041-李培涛）
+
+【待成员 C 完成功能模块三的理解题后，在此处记录实际使用的提示词；如果没有借助 AI 工具，在这里写明“本模块没有使用 AI 工具”。】
+
+---
