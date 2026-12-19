@@ -46,7 +46,27 @@ AI 工具最初从 `lab7` 原始框架的 `kern/trap/trap.c` 读到，`print_tic
 
 ## Prompt A：功能模块一（条件变量）与 Challenge 2（2411046-梁家瑞）
 
-【待成员 A 完成功能模块一（`kern/sync/monitor.c` 的 `cond_wait()`、`cond_signal()`）及 Challenge 2 后，在此处记录完整的提示词与迭代过程。】
+本次 AI 仅用于阅读已有代码、核对构建流程和润色实验报告结构，没有用于生成或修改内核代码。
+
+### Prompt A-1：阅读条件变量代码并整理报告结构
+
+~~~text
+[PROMPT]
+请阅读本实验已有的 kern/sync/monitor.c、monitor.h、sem.c、wait.c，以及实验报告模板。只分析条件变量模块的代码逻辑和报告组织方式，不生成、不修改任何代码。
+
+[RELY]
+分析只能依据上述源文件、评分测试中的条件变量检查，以及实验报告模板；需要明确指出 cond_wait、cond_signal 与 monitor_t、condvar_t、semaphore_t 的关系。
+
+[GUARANTEE]
+不得虚构测试结果、不得把成员 B/C 的实现写成成员 A 的工作、不得声称 AI 生成了代码。报告内容要区分已验证内容、成员交接边界和未接入框架的 Challenge 2 设计。
+
+[SPECIFICATION]
+请按“实验目的—整体逻辑—核心函数—执行流程—测试边界—操作系统原理—Challenge 2 设计—总结”的顺序给出报告结构建议，并检查术语、函数名和 semaphore/condition variable 的语义是否准确。
+~~~
+
+### 实际使用与迭代记录
+
+AI 阅读 `monitor.h` 的管程伪代码、`sem.c` 的 `up/down` 实现和 `wait.c` 的等待队列接口后，确认了 `next`/`next_count` 的交接语义，并据此帮助检查报告结构。没有让 AI 生成函数实现，也没有使用 AI 伪造编译或运行结果。最终报告把“成员 A 单文件编译通过”和“整工程等待成员 B 接口完成”分开记录。
 
 ---
 
