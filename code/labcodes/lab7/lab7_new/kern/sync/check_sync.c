@@ -2,6 +2,7 @@
 #include <proc.h>
 #include <sem.h>
 #include <monitor.h>
+#include <sync_watch.h>
 #include <assert.h>
 
 #define N 5 /* 哲学家数目 */
@@ -136,7 +137,54 @@ struct proc_struct *philosopher_proc_condvar[N]; // N philosopher
 int state_condvar[N];                            // the philosopher's state: EATING, HUNGARY, THINKING  
 monitor_t mt, *mtp=&mt;                          // monitor
 
-//lab7 function2 YOUR CODE
+//lab7 function2 2412727
+static sync_watch_t dining = {.name = "dining monitor"};
+
+// Hoare 管程优先把执行权交还给刚才发出信号的线程。
+static void
+phi_leave_monitor(void) {
+    sync_watch_leave(&dining);
+    up(mtp->next_count > 0 ? &mtp->next : &mtp->mutex);
+}
+
+// 调用者已经持有管程。先同时分配两把叉子，再把管程交给等待者。
+static void
+phi_test_condvar(int32_t i) {
+    if (state_condvar[i] != HUNGRY || state_condvar[LEFT] == EATING ||
+        state_condvar[RIGHT] == EATING) {
+        return;
+    }
+    state_condvar[i] = EATING;
+    if (mtp->cv[i].count > 0) {
+        sync_watch_leave(&dining);
+        cond_signal(&mtp->cv[i]);
+        sync_watch_enter(&dining);
+    }
+}
+
+static void
+phi_take_forks_condvar(int32_t i) {
+    sync_watch_down(&dining, &mtp->mutex);
+    state_condvar[i] = HUNGRY;
+    phi_test_condvar(i);
+    if (state_condvar[i] != EATING) {
+        // cond_wait 释放管程并阻塞；返回时已由通知方交付管程和两把叉子。
+        sync_watch_leave(&dining);
+        cond_wait(&mtp->cv[i]);
+        sync_watch_enter(&dining);
+        assert(state_condvar[i] == EATING);
+    }
+    phi_leave_monitor();
+}
+
+static void
+phi_put_forks_condvar(int32_t i) {
+    sync_watch_down(&dining, &mtp->mutex);
+    state_condvar[i] = THINKING;
+    phi_test_condvar(LEFT);
+    phi_test_condvar(RIGHT);
+    phi_leave_monitor();
+}
 
 //---------- philosophers using monitor (condition variable) ----------------------
 int philosopher_using_condvar(void * arg) { /* arg is the No. of philosopher 0~N-1*/
