@@ -182,7 +182,7 @@ sched_class_proc_tick(current)
 
 切换算法的最小修改是：新增一个实现 `struct sched_class` 五个接口的源文件，在构建系统中加入该文件，并将 `sched_init` 中的 `sched_class` 指针绑定到新类。通用的 `wakeup_proc`、`schedule`、时钟中断转发和进程切换代码不需要理解算法细节。若要在运行期间动态切换，还需要处理旧队列中的进程迁移、节点格式、时间片和算法私有状态，当前实验的静态绑定不涉及这些复杂情况。
 
-本版用 `make LAB6_SCHED=stride qemu` 切换到 Stride，同一构建目录的配置依赖会触发调度器重新编译。成员 A 的原始阶段记录见 [lab6-A.md](./lab6-A.md)。
+本版用 `make LAB6_SCHED=stride qemu` 切换到 Stride，同一构建目录的配置依赖会触发调度器重新编译。
 
 ---
 
@@ -463,7 +463,7 @@ FIFO 适合强调先来先服务、执行时间相近的简单批处理。长任
 | RR（默认） | OK | OK | OK | **60/60** |
 | Stride | OK | OK | OK | **60/60** |
 
-评分脚本检查 RR 和 Stride 接口、程序跑完以及内存检查等输出。两项 Challenge 另由专项基准验证。以下图片截取自原始日志的排版视图，逐行可复制的内容见 [验证输出.txt](./验证输出.txt)。
+评分脚本检查 RR 和 Stride 接口、程序跑完以及内存检查等输出。两项 Challenge 另由专项基准验证。以下图片截取自原始日志的排版视图。
 
 ![RR 与 Stride 的两次完整评分输出](./images/lab6-grade.png)
 
